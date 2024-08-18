@@ -1,0 +1,305 @@
+module mod_hermite
+
+  implicit none
+
+  DOUBLE PRECISION, PARAMETER :: Z0=0.0d0
+  DOUBLE PRECISION, PARAMETER :: Z05=0.5d0
+  DOUBLE PRECISION, PARAMETER :: Z1=1.0d0
+  DOUBLE PRECISION, PARAMETER :: Z2=2.0d0
+  DOUBLE PRECISION, PARAMETER :: Z3=3.0d0
+  DOUBLE PRECISION, PARAMETER :: PI=3.141592653589793238462643383279502884197d0
+  DOUBLE PRECISION, PARAMETER :: SQRTPI=DSQRT(PI)
+
+  double precision, allocatable, dimension(:,:,:) :: h1,h2,h3
+  double precision, allocatable, dimension(:)     :: xq1,xq2,xq3
+  double precision, allocatable, dimension(:)     :: xj1,xj2,xj3
+
+  double precision, allocatable :: FAKUL(:)
+
+CONTAINS
+
+SUBROUTINE HERPOL(MM1,NDMAX,H,XQ,XJ,iprt)
+
+  IMPLICIT NONE
+ 
+  INTEGER, INTENT(IN) :: MM1,NDMAX,iprt
+  DOUBLE PRECISION, INTENT(INOUT)  :: H(NDMAX,MM1,3),XQ(MM1),XJ(MM1)
+ 
+  DOUBLE PRECISION :: X(mm1),C(mm1,mm1)
+  DOUBLE PRECISION :: HM,A1
+  INTEGER :: I,J,K,L,LL,IM1,IM2,JM1,I1,I2
+
+  if(.not.allocated(fakul)) then
+    allocate(FAKUL(100))
+    CALL FAK(100)
+  endif
+  CALL HERMIT(MM1,XQ,XJ)
+  IF(iprt.ne.0) write(6,'(/1X,"INTEGRATIONPOINTS AND WEIGHTS",/)')
+  IF(iprt.ne.0) WRITE(6,'(1X,F20.15,D25.12)')(XQ(J),XJ(J),J=1,MM1)
+  DO I=1,mm1
+    DO J=1,mm1
+      C(I,J)=0
+    ENDDO
+  ENDDO
+  C(1,1)=1
+  C(2,1)=0
+  C(2,2)=2
+  DO I=3,max(3,mm1)
+    IM1=I-1
+    IM2=I-2
+    DO J=1,mm1
+      HM=0
+      JM1=J-1
+      IF(JM1.LT.1) THEN
+      C(I,J)=HM-2*IM2*C(IM2,J)
+      CYCLE
+      ENDIF
+      HM=2*C(IM1,JM1)
+      C(I,J)=HM-2*IM2*C(IM2,J)
+    ENDDO
+  ENDDO
+  X(1)=1.
+  DO I=1,MM1
+    DO L=2,NDMAX
+      LL=L-1
+      X(L)=XQ(I)*X(LL)
+    ENDDO
+    DO J=1,NDMAX
+      HM=0
+      DO K=1,NDMAX
+        HM=HM+C(J,K)*X(K)
+      ENDDO
+      H(J,I,1)=HM
+    ENDDO
+  ENDDO
+  DO J=1,MM1
+    H(1,J,2)=0.D0
+    H(2,J,2)=2.D0
+    H(1,J,3)=0.D0
+    H(2,J,3)=0.D0
+  ENDDO
+  DO I=3,NDMAX
+    I1=I-1
+    I2=I-2
+    DO J=1,MM1
+      H(I,J,2)=2*I1*H(I1,J,1)
+      H(I,J,3)=4*I1*I2*H(I2,J,1)
+    ENDDO
+  ENDDO
+  DO I=1,MM1
+    DO J=1,NDMAX
+      H(J,I,3)=H(J,I,3)-2*XQ(I)*H(J,I,2)+(XQ(I)*XQ(I)-1)*H(J,I,1)
+      H(J,I,2)=H(J,I,2)-XQ(I)*H(J,I,1)
+    ENDDO
+  ENDDO
+  DO I=1,NDMAX
+    I1=I-1
+    A1=SQRT(2.D0**I1)
+    A1=SQRT(SQRTPI*FAKUL(I))*A1
+    DO J=1,MM1
+      DO K=1,3
+        H(I,J,K)=H(I,J,K)/A1
+      ENDDO
+    ENDDO
+  ENDDO
+!  IF(H(1,1,3).NE.H(1,1
+  RETURN
+END SUBROUTINE
+
+SUBROUTINE HERMIT(NN,X,A)
+  IMPLICIT NONE
+!     NN: GRAD DES HERMITE-POLYNOMS
+!     X:  NULLSTELLEN DES HERMITE-POLYNOMS
+!     A:  GEWICHTSFAKTOREN
+  
+  INTEGER, INTENT(IN) :: NN
+  DOUBLE PRECISION, INTENT(INOUT)  :: X(NN),A(NN)
+
+  INTEGER :: I,FN,NI,N1,N2
+  DOUBLE PRECISION :: EPS=1.D-15
+  DOUBLE PRECISION :: EPSQ
+  DOUBLE PRECISION :: DPN,PN1
+  DOUBLE PRECISION :: FAKT(9),CC,XT,S
+
+  FAKT(1)=1.7724538509D0
+  FAKT(2)=0.16667D0
+  FAKT(3)=1.85575D0
+  FAKT(4)=1.14D0
+  FAKT(5)=0.426D0
+  FAKT(6)=1.86D0
+  FAKT(7)=0.86D0
+  FAKT(8)=1.91D0
+  FAKT(9)=0.91D0
+  EPSQ=EPS
+! EPSQ=EPSILON(EPSQ)
+! EPSQ=EPS**2
+  FN=NN
+  N1=NN-1
+  N2=(NN+1)/2
+  CC=FAKT(1)*FAKUL(NN)/(Z2**N1)
+  S=(2*NN+1)**FAKT(2)
+  DO I=1,N2
+    IF(I-1.LT.Z0) CYCLE
+    IF(I-1.EQ.Z0) THEN
+! GROESSTE NULLSTELLE
+      XT=S**3-FAKT(3)/S
+      CALL HROOT(XT,NN,DPN,PN1,EPSQ)
+      X(I)=XT
+      A(I)=CC/DPN/PN1
+      NI=NN-I+1
+      X(NI)=-XT
+      A(NI)=A(I)
+      CYCLE
+    ELSE
+      IF(I-2.LT.Z0) CYCLE
+      IF(I-2.EQ.Z0) THEN
+! ZWEITE NULLSTELLE
+        XT=XT-FAKT(4)*FN**FAKT(5)/XT
+        CALL HROOT(XT,NN,DPN,PN1,EPSQ)
+        X(I)=XT
+        A(I)=CC/DPN/PN1
+        NI=NN-I+1
+        X(NI)=-XT
+        A(NI)=A(I)
+        CYCLE
+      ELSE
+        IF(I-3.LT.Z0) CYCLE
+        IF(I-3.EQ.Z0) THEN
+! DRITTE NULLSTELLE
+          XT=FAKT(6)*XT-FAKT(7)*X(1)
+          CALL HROOT(XT,NN,DPN,PN1,EPSQ)
+          X(I)=XT
+          A(I)=CC/DPN/PN1
+          NI=NN-I+1
+          X(NI)=-XT
+          A(NI)=A(I)
+          CYCLE
+        ELSE
+          IF(I-4.LT.Z0) CYCLE
+          IF(I-4.EQ.Z0) THEN
+! VIERTE NULLSTELLE
+            XT=FAKT(8)*XT-FAKT(9)*X(2)
+            CALL HROOT(XT,NN,DPN,PN1,EPSQ)
+            X(I)=XT
+            A(I)=CC/DPN/PN1
+            NI=NN-I+1
+            X(NI)=-XT
+            A(NI)=A(I)
+            CYCLE
+          ELSE
+! ALLE UEBRIGEN NULLSTELLEN
+            XT=Z2*XT-X(I-2)
+            CALL HROOT(XT,NN,DPN,PN1,EPSQ)
+            X(I)=XT
+            A(I)=CC/DPN/PN1
+            NI=NN-I+1
+            X(NI)=-XT
+            A(NI)=A(I)
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+  ENDDO
+  RETURN
+END SUBROUTINE
+
+SUBROUTINE HROOT(X,NN,DPN,PN1,EPS)
+! X: NAEHERUNGSWERT FUER NULLSTELLE
+! DPN: 1. ABLEITUNG VON H(N) BEI X
+! PN1: WERT VON H(N-1) BEI X
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN) :: NN
+  DOUBLE PRECISION, INTENT(INOUT) :: X,DPN,PN1
+  DOUBLE PRECISION, INTENT(IN) :: EPS
+
+  INTEGER :: ITMAX=50,ITER=0
+  DOUBLE PRECISION :: D,P,DP
+
+  DO ITER=1,ITMAX
+    CALL HRECUR(P,DP,PN1,X,NN)
+    D=P/DP
+    X=X-D
+    IF(ABS(D)-EPS.le.Z0) THEN 
+      DPN=DP
+      RETURN
+    ELSE
+      IF(ITER-ITMAX.lt.Z0) THEN
+        CYCLE
+      ELSE
+        DPN=DP
+        WRITE(6,'(//1x,"WARNING: INCREASE FLOATING POINT PRECISION IN GAUSS-HERMITE INTEGRATION",//)')
+        RETURN
+      ENDIF
+    ENDIF
+  ENDDO
+END SUBROUTINE
+
+SUBROUTINE HRECUR(PN,DPN,PN1,X,NN)
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN) :: NN
+  DOUBLE PRECISION, INTENT(INOUT) :: PN,DPN,PN1,X
+
+  INTEGER :: J
+  DOUBLE PRECISION :: ZAHL1=1.D0,ZAHL2=2.D0
+  DOUBLE PRECISION :: P,DP,P1,DP1,Q,DQ,FJ,FJ2
+
+  P1=ZAHL1
+  P=X
+  DP1=0.D0
+  DP=ZAHL1
+  DO J=2,NN
+    FJ=J
+    FJ2=(FJ-Z1)/Z2
+    Q=X*P-FJ2*P1
+    DQ=X*DP+P-FJ2*DP1
+    P1=P
+    P=Q
+    DP1=DP
+    DP=DQ
+  ENDDO
+  PN=P
+  DPN=DP
+  PN1=P1
+  RETURN
+END SUBROUTINE
+
+DOUBLE PRECISION FUNCTION HER(X,IV)
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN) :: IV
+  DOUBLE PRECISION, INTENT(IN) :: X
+
+  DOUBLE PRECISION :: C(50),NORM
+  INTEGER :: I,M
+
+  M=IV+1
+  C(1)=1.d0
+  C(2)=2*X
+  do I=3,M
+    C(I)=2*X*C(I-1)-2*C(I-2)*(I-2)
+  ENDDO
+  NORM=SQRT(SQRTPI*FAKUL(M)*2.d0**IV)
+  HER=C(M)/NORM
+  RETURN
+END FUNCTION
+
+SUBROUTINE FAK(I)
+! Generate Faculties
+
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN) :: I
+
+  INTEGER :: J
+
+  FAKUL(1)=1.D0
+  DO J=2,I
+    FAKUL(J)=FAKUL(J-1)*(J-1)
+  ENDDO
+  RETURN
+
+END SUBROUTINE
+
+END MODULE

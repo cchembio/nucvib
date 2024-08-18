@@ -1,0 +1,96 @@
+*** TITEL
+NKO       NC        NEIG      NDENS     IDRU      ESCAL
+MASS
+CV IP1 IP2 IP3
+CV IP1 IP2 IP3
+.
+.
+.
+CV IP1 IP2 IP3
+NFU1      NFU2      NFU3      M1        M2        M3
+NAT
+A1   X1  Y1  Z1
+A2   X2  Y2  Z2
+.
+.
+.
+An   Xn  Yn  Zn
+NQ
+XMIN        XMAX        NGX  XDIR
+YMIN        YMAX        NGY  YDIR
+ZMIN        ZMAX        NGZ  ZDIR
+ DST1 DST2 DST3 
+---
+
+Aufruf des Fit-Programs
+-----------------------
+
+${NUCVIBR}/nucvib.x < inp > out
+
+NUCVIBR: Verzeichnis in dem die NucVib Executables installiert wurden wurde. Beispiel: 
+
+NUCVIBR=~/Nucvib/bin
+
+Ansonsten kann auch der bin-Ordner zum PATH hinzugefügt werden.
+
+export PATH=~/NucVib/bin:$PATH
+
+oder falls NUCVIBR gesetzt
+
+export PATH=${NUCVIBR}:$PATH
+
+
+Erklärung des Input
+-------------------
+
+Zeile 1:
+Titelkarte
+
+Zeile 2:
+Programparameter im Format (8F10.8) mit folgenden Inputs:
+NKO   : Anzahl der Koordinaten
+NC    : Anzahl der Potentialterme
+NEIG  : Anzahl der Eigenwerte die ausgegeben werden
+NDENS : Anzahl der Zustände für die Dichten ausgegeben werden sollen. 
+IDRU  : Erhöht das Printout Level (für debugging...) 
+ESCAL : Standardmäßig werden Eigenwerte in cm-1 ausgegeben. Werte =/= 0 ändert diese Skalierung,
+        i.e. ESCAL=1 ergibt atomare Einheiten 
+
+Zeile 3:
+Masse des sich bewegenden Partikels in atomaren Masse Einheiten.
+Angabe im Format F20.10
+
+Folgende NC Zeilen
+Potential Terme in "free format".
+Koefficienten CV können beliebig viele Nachkommastellen haben,
+Exponenten IP als Integer angegeben getrennt durch ein Leerzeichen.
+Beispiel:
+  0.006451932384  2  0  0
+
+Zeile nach Potential
+Angaben zur Basis Format (6F10.8)
+NFUx: Anzahl der Funktionen pro Koordinate
+      NFU1 hat einen "Schalter", wenn >0 dann direktes Produkt ("große Basis")
+                                 wenn <0 dann "pruning" aktiviert (kleinere effizientere Basis)
+Mx  : Anzahl der Integrationspunkte pro Koordinate. Kann =0 gelassen werden, wird dann automatisch
+      anhand der Basis und des Potentials abgeschätzt.
+Eine "vernünftiger" Start für den Anfang ist
+-8.       8.        8.        0.        0.        0.
+Anschließend kann die Konvergenz geändert werden in dem für einzelne Koordinaten mehr o. weniger Funktionen
+benutzt werden. Dabei sollte geprüft werden:
+ - wie verändert sich der Eigenwert (Änderung < 1cm-1 ist für diese Anwendung
+
+Nachfolgende Zeilen werden benötigt um den Header für die/das cube File zu generieren
+NAT: Anzahl der Atome im Integer Format
+Es folgen NAT Zeilen mit XYZ Koordinaten des Systems "free format" mit Atomlabels mit max 2 Buchstaben.
+
+Beispiel:
+O    0.0000000000    0.1090712671    1.8480762118
+
+NQ : Position des sich bewegenden Partikels (wird a.t.m. nicht verwendet aber "good to know")
+Es folgen 3 Zeilen die den Cube definieren mit MIN/MAX und NG Anzahl an Punkten. Wenn im fit eine Koordinate 
+negativ skaliert wurde ("Richtung" geändert), muss dies hier anhand der DIR angegeben werden.
+Abschließend folgende die Zustände für die Dichten berechnet werden sollen im Format ({NDENS}I5). 
+Hier sollte auf jeden Fall immer die 1 stehen für den Grundzustand. Es werden für diese Zuständ die cube-
+File erzeugt. Außerdem werden auch alle "Schnitte" der Dichte erzeugt, i.e. 1D entlang nur einer Koordinate oder 2D
+durch alle Paare von Koordinaten.

@@ -1,0 +1,62 @@
+*** TITEL
+NKO       NP        NxD       NREF      NSCAL     CUT1D     CUT2D     CUT3D
+SYM1      SYM2      SYM3
+[REF1     REF2      REF3]
+[SCALE1   SCALE2    SCALE3]
+KO1       KO2       KO3     EN
+KO1       KO2       KO3     EN
+.
+.
+.
+KO1       KO2       KO3     EN
+---
+
+Aufruf des Fit-Programs
+-----------------------
+
+${NUCVIBR}/nucfit.x < inp > out
+
+NUCVIBR: Verzeichnis in dem die NucVib Executables installiert wurden wurde. Beispiel: NUCVIBR=~/Nucvib/bin
+
+Ansonsten kann auch der bin-Ordner zum PATH hinzugefügt werden.
+
+export PATH=~/NucVib/bin:$PATH
+
+oder
+
+export PATH=${NUCVIBR}/bin
+
+
+Erklärung der Parameter
+-----------------------
+
+Zeile 1:
+Titelkarte
+
+Zeile 2:
+Programparameter im Format (8F10.8) mit folgenden Inputs:
+NKO  : Anzahl der Koordinaten
+NP   : Anzahl der Datenpunkte
+NxD  : Dimensionalität die gefittet werden soll (negativ lassen für automatisches fitten)
+NREF : Wenn ungleich 0 lies neue Referenzkoordinaten ein (nicht notwendig wenn ausgehend vom Minimum)
+NSCAL: Wenn ungleich 0 lies Skalierungsfaktoren für die Koordinaten (kann genutzt werden für Vorzeichenänderung etc)
+CUTxD: Cutoff's für die verschiedenen Subflächen e.g. 1D, 2D und 3D.
+
+Zeile 3:
+Symmetrie der Koordinaten bzgl. des Koordinatenursprungs (0: nicht symmetrisch, 1: symmetrisch)
+Angabe im Format 3F10.8
+
+Zeile 4 (optional, wird benötigt wenn NREF=1):
+Neue Referenzkoordinaten im Format 3F10.8
+Nicht wirklich relevant für diese Anwendung
+
+Zeile 5 (optional, wird benötigt wenn NSCAL=1):
+Skalierungsfaktoren (Format 3F10.8) für die einzelnen Koordinaten im Format 3F10.8
+Z.B. wenn positive Richtung einer kartesischen Koordinate einer 
+     kontraktion einer Bindung entspricht
+
+Zeile 6 und folgende:
+Datenpunkte für den Fit
+Format ({NKO}F10.8,F16.10)
+
+Ausgabe des Potentials erfolgt in eine Datei "nmode.pot". Diese kann so wie sie ist in den input für nucvib.x kopiert werden (siehe input.vib).
