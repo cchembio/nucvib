@@ -1,9 +1,6 @@
 # ignore application folders molecules
 test/*
 NEO_test/*
-# ignore compile executable
-bin/nucvib.x
-bin/nucfit.x
 # ignore object and module files in src
 src/*.mod
 src/*.o
