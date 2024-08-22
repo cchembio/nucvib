@@ -22,6 +22,15 @@ module mod_density
 
   double precision :: dens0,densq
 
+  ! Shape analysis
+  double precision :: T(3,3)
+  double precision :: Ie(3),Be(3)
+  double precision :: Ck(3,3)
+  double precision :: P(3)
+  integer :: itop
+  double precision :: x
+  double precision :: a
+
 contains
 
 subroutine convert_ylam(nko,ylam)
@@ -116,6 +125,8 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
     dqqq=dqqq*dq(ix)
   enddo
 ! dxyz=1.d0/sqrt(dqqq)
+  ! Initialize the inertia tensor
+  T=0.d0
   ! loop over dimensions
   icnt=0
   dr(1)=cube(1,1)-step(1)
@@ -190,6 +201,7 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
           if(nko.eq.3) write(iun,*)
         endif
         if(nko.eq.3) write(iun,'(ES17.10E2,1x)',advance='NO') dens*dqqq/dxyz
+        if(nko.eq.3) call calc_inertia(dens*dqqq/dxyz,dr,T)
       enddo 
       icnt=0
       if(nko.eq.3) write(iun,*)
@@ -199,6 +211,47 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
   write(6,'( 1x,"                     AT ORIGIN:",2F10.4)') dens0,dens0*dqqq/dxyz
   call eval_dens(nko,nbas,qexp,bas,wfu,densq)
   write(6,'( 1x,"                     AT EXPECT:",2F10.4)') densq,densq*dqqq/dxyz
+  !
+  write(6,'(/1x,"SHAPE ANALYSIS",/1x)')
+  write(6,'(1x,"INERTIA TENSOR:",1x)',advance='NO')
+  do iko=1,3
+    do jko=1,3
+      if(abs(t(jko,iko)).lt.1.d-12) t(jko,iko)=0.d0
+      write(6,'(ES16.6)',advance='NO') t(jko,iko)
+    enddo
+    if(iko.lt.3) write(6,'(/1x,16x)',advance='NO')
+  enddo
+  write(6,*)
+  call DIAG(3,3,T,Ie,Ck,0)                                          
+  write(6,'(/1x,"   EIGENVALUES:",1x,3ES16.6)') ie
+  write(6,'(/1x,"  EIGENVECTORS:",1x)',advance='NO')
+  do iko=1,3
+    do jko=1,3
+      write(6,'(F12.6,4x)',advance='NO') Ck(iko,jko)
+    enddo
+    if(iko.lt.3) write(6,'(/1x,16x)',advance='NO')
+  enddo
+  write(6,*)
+  call calc_rotconst(ie,be)
+  call calc_asym(be,itop,x)
+  write(6,'(/1x,"   ASYMM PARAM:",1x,F12.6,4x)',advance='NO') x
+  if(x.lt.-0.5.and.abs(-1.d0-x).gt.1.d-7) then
+    write(6,'(1x,"NEAR PROLATE")')
+  else if(x.gt.0.5.and.abs(1.d0-x).gt.1.d-7) then
+    write(6,'(1x,"NEAR OBLATE")')
+  else if(abs(-1.d0-x).le.1.d-7) then
+    write(6,'(1x,"PROLATE")')
+  else if(abs(1.d0-x).le.1.d-7) then
+    write(6,'(1x,"OBLATE")')
+  else if(itop.ne.4) then
+    write(6,'(1x,"ASYMMETRIC")')
+  else
+    write(6,'(1x,"SPHERICAL")')
+  endif
+  call calc_second(ie,p)
+  write(6,'(/1x,"SECOND MOMENTS:",1x,3ES16.6)') p
+  call calc_aspheric(ie,a)
+  write(6,'(/1x,"   ASPHERICITY:",1x,ES16.6)') a
   return
 
 end subroutine
@@ -434,6 +487,108 @@ subroutine eval_dens(nk,nb,q,bas,wfu,dens)
     y=y+wfu(ib)*hhh*wt
   enddo
   dens=y*y
+
+end subroutine
+
+SUBROUTINE calc_inertia(d,ac,tm)
+
+  implicit none
+
+  double precision :: d
+  double precision, dimension(3)   :: ac
+  double precision, dimension(3,3) :: tm
+
+  integer :: ic,jc
+
+  tm(1,1) = tm(1,1) + (ac(2)*ac(2) + ac(3)*ac(3))*d
+  tm(2,1) = tm(2,1) - ac(1)*ac(2)*d
+  tm(2,2) = tm(2,2) + (ac(1)*ac(1) + ac(3)*ac(3))*d
+  tm(3,1) = tm(3,1) - ac(1)*ac(3)*d
+  tm(3,2) = tm(3,2) - ac(2)*ac(3)*d
+  tm(3,3) = tm(3,3) + (ac(1)*ac(1) + ac(2)*ac(2))*d
+  do ic=1,3
+    do jc=1,ic
+      tm(jc,ic)=tm(ic,jc)
+    enddo
+  enddo
+  return
+
+end subroutine 
+
+SUBROUTINE calc_rotconst(ie,be)
+
+  implicit none
+
+  double precision, dimension(3) :: ie
+  double precision, dimension(3) :: be
+
+  integer :: iabc
+
+  do iabc=1,3 
+    be(iabc)=1.d0/(2.d0*ie(iabc))
+  enddo
+  return
+
+end subroutine 
+
+SUBROUTINE calc_asym(abc,itop,x)
+
+  implicit none
+
+  integer :: isig,itop
+  double precision, dimension(3) :: abc
+
+  double precision :: x
+  character(len=7), dimension(2) :: ctop=(/"PROLATE"," OBLATE"/)
+
+  if((abc(1)-abc(3)).lt.1.d-9) then
+    x=0.d0
+    itop=4
+    return
+  endif
+  x=(2*abc(2)-abc(1)-abc(3))/(abc(1)-abc(3))
+  if(abs(x).gt.0.5d0) then
+    isig=sign(1.d0,x)
+    select case (isig)
+      case (-1)
+        itop=1  ! PROLATE, USING Ir
+!       write(6,'(/1x,"NEAR ",A7," TOP   x =",F10.6)') ctop(1),x
+      case (+1)
+        itop=3  ! OBLATE   USING IIIR
+!       write(6,'(/1x,"NEAR ",A7," TOP   x =",F10.6)') ctop(2),x
+    end select
+  else
+    itop=2      !          USING IIR
+!   write(6,'(/1x,"STRONG ASYMMETRY  x =",F10.6)') x
+  endif
+  return
+
+END SUBROUTINE
+
+subroutine calc_second(ie,p)
+
+  implicit none
+
+  double precision, dimension(3) :: ie
+  double precision, dimension(3) :: p
+
+  p(1)=(ie(2)+ie(3)-ie(1))/2
+  p(2)=(ie(3)+ie(1)-ie(2))/2
+  p(3)=(ie(1)+ie(2)-ie(3))/2
+  return
+
+end subroutine
+
+subroutine calc_aspheric(ie,b)
+
+  implicit none
+
+  double precision, dimension(3) :: ie
+  double precision :: b
+
+  b=(ie(1)-ie(2))**2 + (ie(1)-ie(3))**2 + (ie(2)-ie(3))**2
+  b=0.5d0*b
+  return
 
 end subroutine
 
