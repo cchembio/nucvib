@@ -1,5 +1,6 @@
 program NucFit
 
+  use mod_version
   use mod_tools
   use mod_nmode
   use mod_holes
@@ -58,9 +59,9 @@ program NucFit
   double precision, allocatable, dimension(:)   :: coeff
   double precision, allocatable, dimension(:)   :: ef
 
-  WRITE(6,'(/1x,47("="),/1x,14x,A,/1x,A,/1x,47("="))') &
-         "NucFit 0.01 (2024)", &
-  "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>"
+  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
+         "NucFIT ",trim(cver)," (",idat,")", &
+  "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>","SHA1:  ",csha
   read(5,'(A100)') ctitle
   write(6,'(/1x,"JOB NAME:     ",A/)') trim(adjustl(ctitle))
   read(5,'(8F10.8)') dat

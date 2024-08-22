@@ -1,6 +1,9 @@
-# ignore application folders molecules
-test/*
-NEO_test/*
 # ignore object and module files in src
+src/version.f90
 src/*.mod
 src/*.o
+# ignore runs in example folder (but not the input/script)
+example/*
+!example/fit.vor
+!example/vib.vor
+!example/run.sh

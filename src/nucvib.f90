@@ -1,5 +1,6 @@
 program NucVib
 
+  use mod_version
   use mod_conversion
   use mod_parameters
   use mod_potential
@@ -44,10 +45,9 @@ program NucVib
   character        :: StrUpCase
   double precision :: convert_atlab_to_charge
 
-
-  WRITE(6,'(/1x,47("="),/1x,14x,A,/1x,A,/1x,47("="))') &
-         "NucFit 0.01 (2023)", &
-  "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>"
+  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
+         "NucVIB ",trim(cver)," (",idat,")", &
+  "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>","SHA1:  ",csha
   read(5,'(A100)') ctitle
   write(6,'(/1x,"JOB NAME:     ",A/)') trim(adjustl(ctitle))
   read(5,'(8F10.8)') dat(1:8)

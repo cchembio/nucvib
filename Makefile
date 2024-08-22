@@ -6,8 +6,10 @@ INST = bin/
 LIBS = -qmkl=sequential
 SRCDIR = src/
 PROGS = nucvib.x nucfit.x
+GITREF = $(shell git describe --abbrev=40 --always)
 #
-SUBF =	$(SRCDIR)fitfu.f90 \
+SUBF =	$(SRCDIR)version.f90 \
+	$(SRCDIR)fitfu.f90 \
        	$(SRCDIR)tools.f90 \
         $(SRCDIR)sfit.f90 \
         $(SRCDIR)nck.f90 \
@@ -16,7 +18,8 @@ SUBF =	$(SRCDIR)fitfu.f90 \
         $(SRCDIR)nmode.f90 \
         $(SRCDIR)holes.f90 \
         $(SRCDIR)shifte.f90
-SUBV =	$(SRCDIR)conversion.f90 \
+SUBV =	$(SRCDIR)version.f90 \
+	$(SRCDIR)conversion.f90 \
 	$(SRCDIR)tools.f90 \
 	$(SRCDIR)stringupcase.f90 \
 	$(SRCDIR)atlab2charge.f90 \
@@ -34,12 +37,15 @@ OBJ1=$(SUBF:.f90=.o)
 OBJ2=$(SUBV:.f90=.o)
 #
 .PHONY:	all
-all:	$(PROGS)
+all:	versionfile $(PROGS)
 #
 .PHONY:	clean
 clean:	
 	for f in $(PROGS) ; do rm $(INST)/$${f} ; done
 	rm ${SRCDIR}/*.o
+#
+versionfile:
+	@sed -e "s/XXXXXX/$(GITREF)/" $(SRCDIR)version.h > $(SRCDIR)version.f90
 #
 nucfit.x: ${OBJ1} ${SRCDIR}nucfit.o 
 	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o ${OBJ1} ${LIBS}
