@@ -395,7 +395,7 @@ program NucFit
             wi=1-wi
             call vmult(n3D(ijk),eni(:)-ef(:),wi,tmp)
             if(count(wi(1:n3D(ijk)).gt.1.d-9).ne.0) then
-              sig=sqrt(dble(sum(tmp(1:n3D(ij))*tmp(1:n3D(ijk))))/dble(count(wi(1:n3D(ijk)).gt.1.d-9)))
+              sig=sqrt(dble(sum(tmp(1:n3D(ijk))*tmp(1:n3D(ijk))))/dble(count(wi(1:n3D(ijk)).gt.1.d-9)))
               write(6,'(1X,"TEST  STANDARD DEVIATION [A.U.] AND [CM-1]:",5X,F16.10,F12.4/)') sig,sig*facte
             else
               write(6,*)
