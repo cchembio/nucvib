@@ -48,6 +48,17 @@ if [ -f "fit.out" ] || [ -f "vib.out" ]; then
   done
 fi
 
+if [ ! -f "fit.vor" ]; then
+  echo "!!!ERROR!!! No input for NucFit found."
+  echo "Aborting ..."
+  exit
+fi
+if [ ! -f "vib.vor" ]; then
+  echo "!!!ERROR!!! No input for NucVib found."
+  echo "Aborting ..."
+  exit
+fi
+
 cp -r $RDIR/* $TDIR/.
 cd $TDIR
 cat fit.vor pot.dat > fit.inp
