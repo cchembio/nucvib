@@ -2,7 +2,7 @@ FUNCTION convert_atlab_to_charge ( catom ) RESULT ( xcharge )
 
   IMPLICIT NONE
   ! -- Parameters
-  integer, parameter :: iat = 12
+  integer, parameter :: iat = 20
   character(len=2), dimension(iat) :: cpertable = (/"H ","D ","T ","HE", &
                                                     "LI","BE","B ","C ","N ","O ","F ","NE", &
                                                     "NA","MG","AL","SI","P ","S ","CL","AR" /)
