@@ -213,7 +213,7 @@ program NucVib
     allocate(zat(nat))
     do iat=1,nat
       read(5,*) catom,(xyz(ixyz,iat),ixyz=1,3)
-      ztag(iat)=StrUpCase(catom,len(catom))
+      call xStrUpCase(len(catom),catom,ztag(iat))
       zat(iat)=int(convert_atlab_to_charge(ztag(iat)))
     enddo
     read(5,'(I5)') iquant

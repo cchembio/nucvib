@@ -165,6 +165,7 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
                 call psi_dens_dump_2D(ieig,nko,iko,jko,dr,y*sqrt(dqqq)/sqrt(dxyz),dens*dqqq/dxyz)
               enddo
             enddo
+!           write(61,'(3F12.6,6F15.6,2E13.5,I5)') dr,xq,q,y,dens,nz
             dens0=dens
           case (1) ! on axis density
             do iko=1,nko
@@ -227,7 +228,7 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
   write(6,'(/1x,"  EIGENVECTORS:",1x)',advance='NO')
   do iko=1,3
     do jko=1,3
-      write(6,'(F12.6,4x)',advance='NO') Ck(iko,jko)
+      write(6,'(F16.10)',advance='NO') Ck(iko,jko)
     enddo
     if(iko.lt.3) write(6,'(/1x,16x)',advance='NO')
   enddo
