@@ -202,7 +202,7 @@ program NucVib
   enddo
   if(ndens.ne.0) then
 !   molecular system
-    read(5,'(I5)') nat
+    read(5,*) nat
     cc=1.d0
     if(nat.lt.0) then
       cc=1.d0/factr
@@ -216,13 +216,13 @@ program NucVib
       call xStrUpCase(len(catom),catom,ztag(iat))
       zat(iat)=int(convert_atlab_to_charge(ztag(iat)))
     enddo
-    read(5,'(I5)') iquant
+    read(5,*) iquant
 !   cube definition
     allocate(cube(2,3))
     allocate(ngrid(3))
     allocate(isc(3))
     do iko=1,3  
-      read(5,'(2F12.6,2I5)') cube(1,iko),cube(2,iko),ngrid(iko),isc(iko)
+      read(5,*) cube(1,iko),cube(2,iko),ngrid(iko),isc(iko)
       if(isc(iko).eq.0) isc(iko)=1
       do iat=1,nat
         xyz(iko,iat)=cc*isc(iko)*xyz(iko,iat)
@@ -230,9 +230,9 @@ program NucVib
     enddo
     call convert_ylam(nko,ylam)
     call convert_qcoord(nko,mass,qco)
-    write(rform,'("(",I3,"I5",")")') ndens
+!   write(rform,'("(",I3,"I5",")")') ndens
     allocate(dstates(ndens))
-    read(5,rform) dstates
+    read(5,*) dstates(:)
 !   write(6,*) dstates
   endif
   select case(nko)
