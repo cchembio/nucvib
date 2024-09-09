@@ -96,13 +96,10 @@ program NucVib
   do ic=1,nc
     read(5,*) co,nu
     cv(ic)=co
-!   write(6,'(1x,I5,":")',advance='NO') ic
     do iko=1,nko
       pot(iko,ic)=nu(iko)
       if(nu(iko).gt.maxpot(iko)) maxpot(iko)=nu(iko)
-!     write(6,'(I3)',advance='NO') pot(iko,ic)
     enddo
-!   write(6,'(F17.12)') cv(ic)
   enddo
   deallocate(nu)
   write(6,'(/1x,"POTENTIAL"/)')

@@ -9,9 +9,9 @@ program NucFit
 
   double precision, parameter :: facte=219474.63137054d0
   double precision, PARAMETER :: FACTM=1822.888484
-  double precision, PARAMETER :: thr_dsig_1D=5.d-11
-  double precision, PARAMETER :: thr_dsig_2D=1.d-9 
-  double precision, PARAMETER :: thr_dsig_3D=1.d-6
+  double precision, PARAMETER :: thr_dsig_1D=1.d-11
+  double precision, PARAMETER :: thr_dsig_2D=1.d-10
+  double precision, PARAMETER :: thr_dsig_3D=1.d-9
   integer,          PARAMETER :: maxnc1D=15
   integer,          PARAMETER :: maxit1D=20
   integer,          PARAMETER :: maxit2D=30
@@ -183,8 +183,10 @@ program NucFit
         rko=iko
         call collect_nmode_pes(nko,1)
         call chk4holes_1D(rko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-        write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
-        iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,thr_dsig_1D,abs(min(0,sign(1,rko)))
+        write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
+        iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,thr_dsig_1D
+!       write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
+!       iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,thr_dsig_1D,abs(min(0,sign(1,rko)))
         if(coeff1D(nc1D(iko),iko).lt.0.d0) cycle
 !       if(rko.lt.0) cycle
         if(iter.gt.1.and.sigr*sigr.lt.thr_dsig_1D) exit
@@ -199,7 +201,7 @@ program NucFit
         enddo
         write(6,'(F16.12,3I3)') coeff1D(ic,iko),(ipot1D(ic,jko,iko),jko=1,nko)
 !       if(isu.eq.1) cycle
-        write(20,'(F16.12,3I3)') coeff1D(ic,iko),(ipot1D(ic,jko,iko),jko=1,nko)
+        write(20,'(F30.16,3I3)') coeff1D(ic,iko),(ipot1D(ic,jko,iko),jko=1,nko)
       enddo
       call vmult(n1D(iko),eni(:)-ef(:),wi,tmp)
       sig=sqrt(dble(sum(tmp(1:n1D(iko))*tmp(1:n1D(iko))))/dble(count(wi(1:n1D(iko)).gt.1.d-9)))
@@ -269,8 +271,10 @@ program NucFit
             sko=jko
             call collect_nmode_pes(nko,2)
             call chk4holes_2D(rko,sko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-            write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
-            iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,thr_dsig_2D,abs(min(0,sign(1,rko)))
+            write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
+            iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,thr_dsig_2D
+!           write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
+!           iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,thr_dsig_2D,abs(min(0,sign(1,rko)))
 !           do ic=1,nc2D(ij)
 !             write(6,'(1x,I5,F20.10,2x,3I3)') ic,coeff2D(ic,ij),(ipot2D(ic,kko,ij),kko=1,nko)
 !           enddo
@@ -289,7 +293,7 @@ program NucFit
             enddo
             write(6,'(1x,I5,F20.10,2x,3I3)') ic,coeff2D(ic,ij),(ipot2D(ic,kko,ij),kko=1,nko)
 !           if(isu.eq.2) cycle
-            write(20,'(F16.12,3I3)') coeff2D(ic,ij),(ipot2D(ic,kko,ij),kko=1,nko)
+            write(20,'(F30.16,3I3)') coeff2D(ic,ij),(ipot2D(ic,kko,ij),kko=1,nko)
           enddo
           ! eval RMSD ON TRAIN AND TEST
           call vmult(n2D(ij),eni(:)-ef(:),wi,tmp)
@@ -374,11 +378,13 @@ program NucFit
               tko=kko
               call collect_nmode_pes(nko,3)
               call chk4holes_3D(rko,sko,tko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-              write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
-              iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,thr_dsig_3D,abs(min(0,sign(1,rko)))
+              write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
+              iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,thr_dsig_3D
+!             write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
+!             iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,thr_dsig_3D,abs(min(0,sign(1,rko)))
 !             if(iter.gt.1.and.abs(dsig).lt.10*thr_dsig.and.abs(sigr)*facte.lt.1.d0) exit
               if(iter.eq.1) cycle 
-              if(rko.lt.0) cycle
+!             if(rko.lt.0) cycle
               if(sigr*sigr.lt.thr_dsig_3D) exit
             enddo
             write(6,*)
@@ -386,7 +392,7 @@ program NucFit
             write(6,'(/1x,"FITTED POTENTIAL"/)')
             do ic=1,nc3D(ijk)
               write(6,'(1x,I5,F20.10,2x,3I3)') ic,coeff3D(ic,ijk),(ipot3D(ic,lko,ijk),lko=1,nko)
-              write(20,'(F16.12,3I3)') coeff3D(ic,ijk),(ipot3D(ic,lko,ijk),lko=1,nko)
+              write(20,'(F30.16,3I3)') coeff3D(ic,ijk),(ipot3D(ic,lko,ijk),lko=1,nko)
             enddo
             ! eval RMSD ON TRAIN AND TEST
             call vmult(n3D(ijk),eni(:)-ef(:),wi,tmp)
@@ -439,7 +445,7 @@ program NucFit
     allocate(coeff(nc))
     allocate(ipot(nc,nko))
     do ic=1,nc
-      read(20,'(F16.12,3I3)') coeff(ic),(ipot(ic,iko),iko=1,nko)
+      read(20,*) coeff(ic),(ipot(ic,iko),iko=1,nko)
     enddo
     goto 1
     allocate(f(np,nc))

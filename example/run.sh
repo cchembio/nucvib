@@ -6,7 +6,7 @@
 #SBATCH -t 24:00:00
 #SBATCH --mail-type=begin
 #SBATCH --mail-type=end
-#SBATCH --mail-user=
+#SBATCH --mail-user=bschroe4@gwdg.de
 
 module load compiler/latest
 module load mkl/latest

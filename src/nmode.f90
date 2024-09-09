@@ -62,7 +62,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
   allocate(n1D(nko))
   allocate(min1D(nko))
   ! determine steplengths
-  write(6,'(1x,"- Indexing")') 
+  write(6,'(1x,"- Indexing",/1x,"NOTE: N1D INCLUDE ORIGIN FOR EACH COORDINATE",/7x,"DUE TO TECHNICAL REASONS." )') 
   step=0.d0
   do i=1,nko
     jp=0
@@ -99,7 +99,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
     n1D(iko)=nint((xmax-xmin)/step(iko))+1
 !   write(6,'(I4,2x,2F10.4,2i5)') i,xmin,xmax,n1D(iko),min1D(iko)
   enddo
-  write(6,'(1x,"***** N1D: ",3(3x,I3,4x))') N1D
+  write(6,'(1x,"***** N1D: ",3(3x,I3,4x))') N1D-1
   ! check for reference potential V(0)
   V0=0.d0
   do ip=1,np
@@ -122,7 +122,9 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
   V1D=0.d0
   co1D=0
   write(11,'(3F10.4,2F15.10,2F10.4)') 0.d0, 0.d0, 0.d0, en(ip),0.d0, 0.d0
+  write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
   do i=1,nko
+    jp=0
     do ip=1,np
       su=0.d0
       do j=1,nko
@@ -137,8 +139,9 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
       V1D(ind(i),i)=Vi
       co1D(ind(i),i)=ip
       if(en(ip).gt.1.d-9) write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(j)*coord(j,ip),j=1,nko),en(ip),Vi,Vi*219474.63d0,w(ip)
+      if(abs(w(ip)).gt.1.d-9) jp=jp+1
     enddo
-    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",I8)') i,i,n1D(i)
+    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') i,i,jp,n1D(i)-1
   enddo
   close(11)
   open(unit=11,file='2D.pot',status='REPLACE')
@@ -152,10 +155,12 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
   V2D=0.d0
   co2D=0
   ij=0
+  write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
   do i=1,nko-1
     do j=i+1,nko
       ij=ij+1
       ab=0
+      jp=0
       do ip=1,np
         su=0.d0
         do k=1,nko
@@ -176,9 +181,10 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
         V2D(ab,ij)=Vij
         co2D(ab,ij)=ip
         write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(k)*coord(k,ip),k=1,nko),en(ip),Vij,Vij*219474.63d0,w(ip)
+        if(abs(w(ip)).gt.1.d-9) jp=jp+1
       enddo
       n2D(ij)=ab
-      write(6,'(1x,"***** I,J: ",2I3,3x,"  IJ:",I3"  N2D(IJ):",I8)') i,j,ij,ab
+      write(6,'(1x,"***** I,J: ",2I3,3x,"  IJ:",I3"  N2D(IJ):",2I8)') i,j,ij,jp,ab
     enddo
   enddo
   close(11)
@@ -193,11 +199,13 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
   V3D=0.d0
   co3D=0
   ijk=0
+  write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
   do i=1,nko-2
     do j=i+1,nko
       do k=j+1,nko
         ijk=ijk+1
         abc=0
+        jp=0
         loop2: do ip=1,np
           do l=1,nko
             if(abs(coord(l,ip)).lt.1.d-9) cycle loop2
@@ -218,9 +226,10 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
           V3D(abc,ijk)=Vijk
           co3D(abc,ijk)=ip
           write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(l)*coord(l,ip),l=1,nko),en(ip),Vijk,Vijk*219474.63d0,w(ip)
+          if(abs(w(ip)).gt.1.d-9) jp=jp+1
         enddo loop2
         n3D(ijk)=abc
-        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",I8)') i,j,k,ijk,abc
+        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",I8)') i,j,k,ijk,jp,abc
       enddo
     enddo
   enddo
