@@ -7,6 +7,7 @@ program NucVib
   use mod_basis
   use mod_hermite
   use mod_matrix
+  use mod_double_well
   use mod_expectation
   use mod_density
  
@@ -138,7 +139,7 @@ program NucVib
 ! if(iprt.ne.0) then
     write(6,'(/1x,"HESSIAN"/)') 
     do iko=1,nko
-      write(6,'(3F10.6)') (hess(jko,iko),jko=1,iko)
+      write(6,'(1x,3F10.6)') (hess(jko,iko),jko=1,iko)
     enddo
 ! endif
   ! mass-weight
@@ -150,7 +151,7 @@ program NucVib
 ! if(iprt.ne.0) then
     write(6,'(/1x,"MASS-WEIGHTED HESSIAN"/)') 
     do iko=1,nko
-      write(6,'(3F10.6)') (hess(jko,iko),jko=1,iko)
+      write(6,'(1x,3F10.6)') (hess(jko,iko),jko=1,iko)
     enddo
 ! endif
   allocate(qco(nko,nko))
@@ -192,11 +193,23 @@ program NucVib
       qco(jko,iko)=qco(jko,iko)/sqrt(mass)
     enddo
   enddo
+  Eoff=0.d0
+! if(any(om.lt.0.d0)) call double_well(nko,nc,cv,pot,om,ylam,qco)
+  om=abs(om)
   ! number of basis functions and integration points
   read(5,'(8F10.8)') dat
-  do iko=1,nko
-    nfu(iko)=dat(iko)
-  enddo
+  if(nint(dat(7)).gt.0) then
+    call autobasis(nko,nc,cv,pot,maxpot,om,ylam,qco,mass,nfu,mpu,nint(dat(7)),nint(dat(8)))
+  else
+    do iko=1,nko
+      nfu(iko)=dat(iko)
+    enddo
+    do iko=1,nko
+      mpu(iko)=dat(nko+iko)+0.1d0
+      if(mpu(iko).eq.0) mpu(iko)=0.5*(2*abs(nfu(iko))+maxpot(iko))+1
+    enddo
+  endif
+  deallocate(maxpot)
   if(ndens.ne.0) then
 !   molecular system
     read(5,*) nat
@@ -255,17 +268,16 @@ program NucVib
   endif
   write(6,'(/1x,"TOTAL NUMBER:   ",I5/)') nbas
   allocate(Hmat(nbas,nbas))
+  if(nko.eq.1) then
+    allocate(Tmat(nbas,nbas))
+    allocate(Vmat(nbas,nbas))
+  endif
   if(iprt.gt.0) then
     do ibas=1,nbas
       write(6,'(1x,I5,":",3I3)') ibas,(bas(iko,ibas)-1,iko=1,nko)
     enddo
   endif
-  do iko=1,nko
-    mpu(iko)=dat(nko+iko)+0.1d0
-    if(mpu(iko).eq.0) mpu(iko)=0.5*(2*nfu(iko)+maxpot(iko))+1
-    nfu(iko)=nfu(iko)+1
-  enddo
-  deallocate(maxpot)
+  nfu=nfu+1
   write(6,'(/1x,"INTEGRATION PTS:",3I3)') mpu
   if(ndens.ne.0) call alloc_qn_operators(nko,nbas)
   select case(nko)
@@ -340,8 +352,27 @@ program NucVib
       endif
   end select
   if(iprt.gt.1) then
+    if(nko.eq.1) then
+      write(6,'(/1x,"KINETIC ENERGY MATRIX"/)')
+      do ibas=1,nbas
+        write(6,'(1x)',advance='NO')
+        do jbas=1,nbas
+          write(6,'(F8.2)',advance='NO') Tmat(jbas,ibas)*efakt
+        enddo
+        write(6,*)
+      enddo
+      write(6,'(/1x,"POTENTIAL ENERGY MATRIX"/)')
+      do ibas=1,nbas
+        write(6,'(1x)',advance='NO')
+        do jbas=1,nbas
+          write(6,'(F8.2)',advance='NO') Vmat(jbas,ibas)*efakt
+        enddo
+        write(6,*)
+      enddo
+    endif
     write(6,'(/1x,"HAMILTONIAN MATRIX"/)')
     do ibas=1,nbas
+      write(6,'(1x)',advance='NO')
       do jbas=1,nbas
         write(6,'(F8.2)',advance='NO') hmat(jbas,ibas)*efakt
       enddo

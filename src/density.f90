@@ -149,7 +149,7 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
         call dscal(3,sqrt(xmass),dx,1)
         call dgemv('N',nko,nko,1.d0,rcoord,nko,dx,1,0.d0,xq,1)
         call vmult(3,xq,xlam,q)
-        call eval_dens(nko,nbas,q,bas,wfu,dens)
+        call eval_dens(nko,nbas,q,bas,wfu,y,dens)
         sum_dens=sum_dens+dens*dqqq
         ! check where in the cube we are by looking for zero's in the
         ! H-coordinates
@@ -210,7 +210,7 @@ subroutine density(ieig,nko,nbas,bas,wfu,qexp)
   enddo
   write(6,'(/1x,"DENSITY DUMPED      INTEGRATED:",F10.4)') sum_dens
   write(6,'( 1x,"                     AT ORIGIN:",2F10.4)') dens0,dens0*dqqq/dxyz
-  call eval_dens(nko,nbas,qexp,bas,wfu,densq)
+  call eval_dens(nko,nbas,qexp,bas,wfu,y,densq)
   write(6,'( 1x,"                     AT EXPECT:",2F10.4)') densq,densq*dqqq/dxyz
   !
   write(6,'(/1x,"SHAPE ANALYSIS",/1x)')
@@ -411,7 +411,7 @@ subroutine psi_dens_dump_1D(ieig,nko,iko,dr,psi,dens)
     init(iko)=1
     open(unit=12,file=trim(cfile),status='NEW')
   endif
-  write(12,'(F14.10,2F15.10,2ES17.10E2)') dr(iko),psi,dens,psi,dens
+  write(12,'(F14.10,2F15.10,2ES20.10E2)') dr(iko),psi,dens,psi,dens
   close(12)
 
 end subroutine
@@ -458,7 +458,7 @@ subroutine psi_dens_dump_2D(ieig,nko,iko,jko,dr,psi,dens)
 
 end subroutine
 
-subroutine eval_dens(nk,nb,q,bas,wfu,dens)
+subroutine eval_dens(nk,nb,q,bas,wfu,y,dens)
 
   implicit none
 
@@ -466,11 +466,11 @@ subroutine eval_dens(nk,nb,q,bas,wfu,dens)
   double precision, intent(in)  :: q(nk)
   integer,          intent(in)  :: bas(nk,nb)
   double precision, intent(in)  :: wfu(nb)
+  double precision, intent(out) :: y
   double precision, intent(out) :: dens
 
   integer          :: ik,ib,ip
   double precision :: wt
-  double precision :: y
   double precision :: hhh
 
   wt=0.d0

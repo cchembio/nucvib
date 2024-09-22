@@ -33,22 +33,25 @@ module mod_nmode
 
 contains
 
-subroutine nmode_transform(nko,np,scalko,coord,en,w)
+subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
 
   implicit none
 
-  integer,          intent(in) :: nko,np
-  double precision, intent(in) :: scalko(nko)
-  double precision, intent(in) :: coord(nko,np)
-  double precision, intent(in) :: en(np)
-  double precision, intent(in) :: w(np)
+  integer,          intent(in)    :: nko,np
+  double precision, intent(in)    :: scalko(nko)
+  integer,          intent(inout) :: sym(nko)
+  double precision, intent(in)    :: coord(nko,np)
+  double precision, intent(in)    :: en(np)
+  double precision, intent(in)    :: w(np)
 
   integer :: iko,jko
   integer :: ip,jp
+  integer :: ipmin,ipmax
   integer :: i,j,k,l,a,b,c,d
   integer :: ij,ik,jk,ab,ac,bc
   integer :: ijk,abc
   integer :: istat
+  integer :: newsym(nko)
   
   double precision :: V0
   double precision :: su
@@ -82,6 +85,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
   enddo 
   write(6,'(/1x,"*** STEPS: ",3F10.4)') step
   ! setup indexing (use step length and min/max in 1D)
+  newsym=sym
   do iko=1,nko
     xmin=9.d9
     xmax=-9.d9
@@ -92,14 +96,39 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
         su=su+abs(coord(jko,ip))
       enddo
       if(su.gt.1.d-6) cycle
-      if(coord(iko,ip).gt.xmax) xmax=coord(iko,ip)
-      if(coord(iko,ip).lt.xmin) xmin=coord(iko,ip)
+      if(coord(iko,ip).gt.xmax) then
+        xmax=coord(iko,ip)
+        ipmax=ip
+      endif
+      if(coord(iko,ip).lt.xmin) then
+        xmin=coord(iko,ip)
+        ipmin=ip
+      endif
     enddo
     min1D(iko)=nint(xmin/step(iko))
     n1D(iko)=nint((xmax-xmin)/step(iko))+1
+    ! check if 1D has symmetry
+    if(abs(en(ipmax)-en(ipmin)).lt.1.d-10) then
+      if(sym(iko).eq.0) then
+        newsym(iko)=1
+      endif
+    else if(xmax-xmin.gt.1.d-4) then ! check if we have unequal extention in pos/neg direction
+      if(abs(en(ipmin-2*min1D(iko)+1)-en(ipmin)).lt.1.d-10) then
+        newsym(iko)=1
+      else
+        if(sym(iko).ne.0) newsym(iko)=0
+      endif             
+    else
+      if(sym(iko).ne.0) newsym(iko)=0
+    endif
 !   write(6,'(I4,2x,2F10.4,2i5)') i,xmin,xmax,n1D(iko),min1D(iko)
   enddo
   write(6,'(1x,"***** N1D: ",3(3x,I3,4x))') N1D-1
+  ip=count((sym-newsym).ne.0)
+  if(ip.ne.0) then
+    write(6,'(1x,"***** SYM: ",3(3x,I3,4x)," !!!SYMMETRY ADJUSTED!!!")') newsym
+    sym=newsym
+  endif
   ! check for reference potential V(0)
   V0=0.d0
   do ip=1,np
@@ -229,7 +258,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w)
           if(abs(w(ip)).gt.1.d-9) jp=jp+1
         enddo loop2
         n3D(ijk)=abc
-        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",I8)') i,j,k,ijk,jp,abc
+        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",2I8)') i,j,k,ijk,jp,abc
       enddo
     enddo
   enddo

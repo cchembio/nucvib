@@ -3,6 +3,8 @@ module mod_matrix
   implicit none
 
   double precision, allocatable, dimension(:,:) :: hmat
+  double precision, allocatable, dimension(:,:) :: vmat
+  double precision, allocatable, dimension(:,:) :: tmat
   double precision, allocatable, dimension(:,:) :: xk
   double precision, allocatable, dimension(:)   :: ev
 
@@ -43,6 +45,7 @@ subroutine matrel1d(nko,om,ylam,qcoord,nc,coeff,pot, &
   double precision :: su
   double precision :: ax
   double precision :: v,vt
+  double precision :: psq
   double precision :: y,zz
   double precision :: plam(nko)
   double precision :: xqq(nko)
@@ -53,10 +56,12 @@ subroutine matrel1d(nko,om,ylam,qcoord,nc,coeff,pot, &
     if(abs(om(iko)).gt.1.d-12) then
       plam(iko)=sign(1.d0,om(iko))*1.d0/ylam(iko)**2
     else
-      plam(iko)=0.d0
+      plam(iko)=1.d0
     endif
   enddo
   hmat=0.d0
+  tmat=0.d0
+  vmat=0.d0
   ierr=0
   icnt=0
   if(iprt.gt.1) write(6,'(/1x,"POTENTIAL ENERGY INTEGRATION"/)') 
@@ -99,11 +104,15 @@ subroutine matrel1d(nko,om,ylam,qcoord,nc,coeff,pot, &
     do iu=1,nn
       y=abc(iu)
       n1=bas(1,iu)
-      zz=-0.5d0*H1(n1,i1,3)*plam(1)
-      zz=zz+y*v
+      psq=-0.5d0*H1(n1,i1,3)*plam(1)
+      zz=psq+y*v
       do iv=1,iu
         hmat(iv,iu)=hmat(iv,iu)+zz*abd(iv)
         hmat(iu,iv)=hmat(iv,iu)
+        tmat(iv,iu)=tmat(iv,iu)+psq*abd(iv)
+        tmat(iu,iv)=tmat(iv,iu)
+        vmat(iv,iu)=vmat(iv,iu)+y*v*abd(iv)
+        vmat(iu,iv)=vmat(iv,iu)
       enddo
     enddo
   enddo

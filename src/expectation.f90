@@ -83,6 +83,7 @@ subroutine build_q_operator_1d(nko,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
   double precision :: xq
   double precision :: abc(nn),abd(nn)
  
+  iko=1 
   do i1=1,m1
     ! Integration point and weight
     xq=xq1(i1)
@@ -144,7 +145,8 @@ subroutine build_x_operator_1d(nko,ylam,qcoord,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
   double precision :: xq(nko)
   double precision :: xyz(nko)
   double precision :: abc(nn),abd(nn)
- 
+
+  iko=1 
   do i1=1,m1
     ! Integration point and weight
     xq(1)=xq1(i1)*ylam(1)
@@ -215,6 +217,7 @@ subroutine build_q2_operator_1d(nko,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
   double precision :: xq
   double precision :: abc(nn),abd(nn)
  
+  iko=1 
   do i1=1,m1
     ! Integration point and weight
     xq=xq1(i1)*xq1(i1)
@@ -277,6 +280,7 @@ subroutine build_x2_operator_1d(nko,ylam,qcoord,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
   double precision :: xyz(nko)
   double precision :: abc(nn),abd(nn)
  
+  iko=1 
   do i1=1,m1
     ! Integration point and weight
     xq(1)=xq1(i1)*ylam(1)

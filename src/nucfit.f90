@@ -9,9 +9,12 @@ program NucFit
 
   double precision, parameter :: facte=219474.63137054d0
   double precision, PARAMETER :: FACTM=1822.888484
-  double precision, PARAMETER :: thr_dsig_1D=1.d-11
-  double precision, PARAMETER :: thr_dsig_2D=1.d-10
-  double precision, PARAMETER :: thr_dsig_3D=1.d-9
+  double precision, PARAMETER :: thr_dsig_1D= 1.d-10
+  double precision, PARAMETER :: thr_ddsig_1D=1.d-11
+  double precision, PARAMETER :: thr_dsig_2D= 1.d-8 
+  double precision, PARAMETER :: thr_ddsig_2D=1.d-9 
+  double precision, PARAMETER :: thr_dsig_3D= 1.d-6
+  double precision, PARAMETER :: thr_ddsig_3D=1.d-7
   integer,          PARAMETER :: maxnc1D=15
   integer,          PARAMETER :: maxit1D=20
   integer,          PARAMETER :: maxit2D=30
@@ -38,11 +41,12 @@ program NucFit
   integer :: nchk,istat
   integer :: nCk
   integer :: isu
+  integer :: icut(3)
   integer, allocatable, dimension(:)   :: ncl
   integer, allocatable, dimension(:)   :: sym
   integer, allocatable, dimension(:,:) :: ipot
 
-  double precision :: sig,sigr,dsig
+  double precision :: sig,sigr,dsig,ddsig
   double precision :: su
   double precision :: ecut(3)
   double precision :: dat(8)
@@ -74,9 +78,13 @@ program NucFit
   nref=dat(4)
   nscal=dat(5)
   ecut=0.d0
-  if(abs(dat(6)).gt.1.d-9) ecut(1)=dat(6)/facte
-  if(abs(dat(7)).gt.1.d-9) ecut(2)=dat(7)/facte
-  if(abs(dat(8)).gt.1.d-9) ecut(3)=dat(8)/facte
+  icut=0
+  do i=1,3
+    if(dat(5+i).gt.1.d-9) then
+      icut(i)=1
+      ecut(i)=dat(5+i)/facte
+    endif
+  enddo
   if(lautofit) then
     allocate(sym(nko))
     read(5,'(8F10.8)') dat
@@ -87,12 +95,17 @@ program NucFit
   WRITE(6,'(1x,"SETTINGS")')
   WRITE(6,'(1x,"COORDINATES:   ",I8)') nko
   WRITE(6,'(1x,"POINTS:        ",I8)') np
-  if(any(ecut.gt.1.d-9)) then
+  if(any(icut.eq.1)) then
     write(6,'(16x)',advance='NO') 
     do i=1,nko
+      if(icut(i).eq.0) cycle
       write(6,'(5x,I1,"D",1x)',advance='NO') i
     enddo
-    write(6,'(/1x,"ENERGY CUTOFFS:",3F8.1)') ecut*facte
+    write(6,'(/1x,"ENERGY CUTOFFS:")') ecut*facte
+    do i=1,nko
+      if(icut(i).eq.0) cycle
+      write(6,'(F8.1)') ecut(i)*facte
+    enddo
   endif
   WRITE(6,'(1x,"COEFFICIENTS:  ")',advance='NO')
   if(lautofit) then
@@ -121,7 +134,7 @@ program NucFit
     !read the user defined polynomials that are to be fitted
     allocate(ipot(nc,nko))
     do ic=1,nc
-      read(5,trim(rform1)) ipot(ic,1:nko)
+      read(5,*) ipot(ic,1:nko)
     enddo
   endif
   !read the polynomial potential that is to be fitted
@@ -141,13 +154,14 @@ program NucFit
       koord(iko,ip)=(koord(iko,ip)-refko(iko))*scalko(iko)
     enddo
     if(w(ip).eq.0.d0) w(ip)=1.d0
-    if(en(ip).gt.ecut(3-count(abs(koord(:,ip)).lt.1.d-9))) w(ip)=0.d0
+    if(icut(3-count(abs(koord(:,ip)).lt.1.d-9)).eq.1.and. &
+       en(ip).gt.ecut(3-count(abs(koord(:,ip)).lt.1.d-9))) w(ip)=0.d0
     if(.not.lautofit) call fitfu(nko,nc,nc,np,ip,koord(1,ip),ipot,f)
   enddo
   np0=np-nint(sum(w))
   WRITE(6,'(1x,"POINTS FILTER:",I8,F7.1," %")') np0,dble(np0)/dble(np)*100
   if(lautofit) then
-    call nmode_transform(nko,np,scalko,koord,en,w)
+    call nmode_transform(nko,np,scalko,sym,koord,en,w)
     write(6,'(/1x,"ITERATIVE OPTIMIZATION OF FITTING BASIS"/)')
     open(unit=20,file='nmode.pot',status='REPLACE')
     ! 1D optimization
@@ -179,20 +193,22 @@ program NucFit
         enddo
         call sfit(maxnc1D,nc1D(iko),np,n1D(iko),f,eni,wi,coeff1D(1,iko),ef,sig)
         dsig=(sig-sigr)*facte
+        ddsig=(sig*sig-sigr*sigr)
         sigr=sig
         rko=iko
         call collect_nmode_pes(nko,1)
         call chk4holes_1D(rko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-        write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
-        iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,thr_dsig_1D
+        write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES14.5E2)') &
+        iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,ddsig
 !       write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
 !       iter,nc1D(iko),sigr*facte,dsig,sigr*sigr,thr_dsig_1D,abs(min(0,sign(1,rko)))
         if(coeff1D(nc1D(iko),iko).lt.0.d0) cycle
 !       if(rko.lt.0) cycle
         if(iter.gt.1.and.sigr*sigr.lt.thr_dsig_1D) exit
+        if(iter.gt.1.and.abs(ddsig).lt.thr_ddsig_1D) exit
       enddo
-      write(6,*)
-      write(6,'(1x," COORD:",I4,8x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",F12.4)') iko,iter,nc1D(iko),sigr*facte,abs(dsig)
+!     write(6,*)
+!     write(6,'(1x," COORD:",I4,8x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",2F12.4)') iko,iter,nc1D(iko),sigr*facte,abs(dsig),abs(ddsig)*facte
       write(6,'(/1x,"FITTED POTENTIAL"/)')
       do ic=1,nc1D(iko)
         isu=0
@@ -242,7 +258,7 @@ program NucFit
             iter=iter+1
             if(allocated(f)) deallocate(f)
             icnt=0
-            do p=2+sym(iko)+sym(jko),iter+1+sym(iko)+sym(jko)
+            do p=2+sym(iko)+sym(jko),2+sym(iko)+sym(jko)+(iter-1)*(1+sym(iko)*sym(jko))
               do ic=p-1,1,-1
                 if(sym(iko).eq.1.and.mod(ic,2).eq.1) cycle
                 jc=p-ic
@@ -266,13 +282,14 @@ program NucFit
             enddo
             call sfit(maxnc1D**2,nc2D(ij),np,n2D(ij),f,eni,wi,coeff2D(1,ij),ef,sig)
             dsig=(sig-sigr)*facte
+            ddsig=(sig*sig-sigr*sigr)
             sigr=sig
             rko=iko
             sko=jko
             call collect_nmode_pes(nko,2)
             call chk4holes_2D(rko,sko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-            write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
-            iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,thr_dsig_2D
+            write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES14.5E2)') &
+            iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,ddsig
 !           write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
 !           iter,nc2D(ij),sigr*facte,dsig,sigr*sigr,thr_dsig_2D,abs(min(0,sign(1,rko)))
 !           do ic=1,nc2D(ij)
@@ -281,10 +298,11 @@ program NucFit
             if(iter.eq.1) cycle
 !           if(rko.lt.0) cycle
             if(sigr*sigr.lt.thr_dsig_2D) exit
+            if(abs(ddsig).lt.thr_ddsig_2D) exit
  !          if(iter.gt.1.and.abs(dsig).lt.6*thr_dsig/5.and.abs(sigr)*facte.lt.1.d0) exit
           enddo
-          write(6,*)
-          write(6,'(1x," COORD:",2I4,4x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",ES17.10E2)') iko,jko,iter,nc2D(ij),sigr*facte,sigr*sigr
+!         write(6,*)
+!         write(6,'(1x," COORD:",2I4,4x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",ES12.5E2)') iko,jko,iter,nc2D(ij),sigr*facte,sigr*sigr
           write(6,'(/1x,"FITTED POTENTIAL"/)')
           do ic=1,nc2D(ij)
             isu=0
@@ -338,7 +356,7 @@ program NucFit
               iter=iter+1
               if(allocated(f)) deallocate(f)
               icnt=0
-              do p=3+sum(sym),iter+1+sum(sym)
+              do p=3+sum(sym),3+sum(sym)+(iter-1)*(1+sym(iko)*sym(jko)*sym(kko))
                 do ic=p,1,-1
                   if(sym(iko).eq.1.and.mod(ic,2).eq.1) cycle
                   do jc=p,1,-1
@@ -368,6 +386,7 @@ program NucFit
               enddo
               call sfit(maxnc1D**3,nc3D(ijk),np,n3D(ijk),f,eni,wi,coeff3D(1,ijk),ef,sig)
               dsig=(sig-sigr)*facte
+              ddsig=(sig*sig-sigr*sigr)
               sigr=sig
 !             write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",F12.4)') iter,nc2D(ij),sigr*facte,dsig
 !             do ic=1,nc2D(ij)
@@ -378,17 +397,18 @@ program NucFit
               tko=kko
               call collect_nmode_pes(nko,3)
               call chk4holes_3D(rko,sko,tko,1.d0,nko,ncnD,coeffnD,ipotnD,0.d0,0)
-              write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2)') &
-              iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,thr_dsig_3D
+              write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES14.5E2)') &
+              iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,ddsig
 !             write(6,'(1x,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4," DEL:",F12.4,"  CONV:",2ES17.10E2,"  HOLE:",I3)') &
 !             iter,nc3D(ijk),sigr*facte,dsig,sigr*sigr,thr_dsig_3D,abs(min(0,sign(1,rko)))
 !             if(iter.gt.1.and.abs(dsig).lt.10*thr_dsig.and.abs(sigr)*facte.lt.1.d0) exit
               if(iter.eq.1) cycle 
-!             if(rko.lt.0) cycle
+              if(rko.lt.0) cycle
               if(sigr*sigr.lt.thr_dsig_3D) exit
+              if(abs(ddsig).lt.thr_ddsig_3D) exit
             enddo
-            write(6,*)
-            write(6,'(1x," COORD:",3I4,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",F12.4)') iko,jko,kko,iter,nc3D(ijk),sigr*facte,abs(dsig)
+!           write(6,*)
+!           write(6,'(1x," COORD:",3I4,"  ITER:",I3,"  NC:",I4,"  RMS:",F12.4,"  CONV:",F12.4)') iko,jko,kko,iter,nc3D(ijk),sigr*facte,abs(dsig)
             write(6,'(/1x,"FITTED POTENTIAL"/)')
             do ic=1,nc3D(ijk)
               write(6,'(1x,I5,F20.10,2x,3I3)') ic,coeff3D(ic,ijk),(ipot3D(ic,lko,ijk),lko=1,nko)
@@ -491,9 +511,7 @@ program NucFit
       eni(ip)=en(ip)
     enddo
   endif
-  !write(0,'(1x,"PERFORMING FINAL OPTIMIZED FIT")')
   call sfit(nc,nc,np,ip,f,eni,w,coeff,ef,sig)
-  !write(0,'(1x,"DONE")')
   write(6,'(/1x,"FINAL FITTED POTENTIAL"/)')
   write(rform1,'("(",I2,"I3",")")') nko
   do ic=1,nc

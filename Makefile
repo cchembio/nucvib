@@ -28,8 +28,10 @@ SUBV =	$(SRCDIR)version.f90 \
         $(SRCDIR)potential.f90 \
         $(SRCDIR)diag.f90 \
         $(SRCDIR)basis.f90 \
+        $(SRCDIR)autobasis.f90 \
         $(SRCDIR)hermite.f90 \
         $(SRCDIR)matrel.f90 \
+        $(SRCDIR)double_well.f90 \
         $(SRCDIR)expectation.f90 \
         $(SRCDIR)density.f90
 # OBJECT FILES
