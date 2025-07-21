@@ -2,6 +2,7 @@ FC = @FC@
 FFLAG = @FCFLAGS@
 LIBS = @LIBS@
 PREFIX = @PREFIX@
+DEBUG = @DEBUG@
 AR = ar r
 RM = rm
 INST = $(PREFIX)/bin/
@@ -58,7 +59,7 @@ SUBV =  $(SRCDIR)version.f90 \
 OBJ1 = $(SUBF:.f90=.o)
 OBJ2 = $(SUBV:.f90=.o)
 
-.PHONY: all clean install uninstall versionfile
+.PHONY: all clean install uninstall debug versionfile
 
 all: versionfile $(PROGS)
 
@@ -81,6 +82,10 @@ uninstall:
 	@rm -f $(PREFIX)/bin/nucvib
 	@echo "Cleaning object and module files from $(SRCDIR)"
 	@rm -f ${SRCDIR}/*.o ${SRCDIR}/*.mod
+
+debug:
+	$(MAKE) clean
+	$(MAKE) FFLAG="$(DEBUG)"
 
 versionfile:
 	@sed -e "s/XXXXXX/$(GITREF)/" $(SRCDIR)version.h > $(SRCDIR)version.f90

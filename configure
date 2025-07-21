@@ -30,7 +30,8 @@ fi
 if [ -z "${FC:-}" ]; then
   echo "Detecting Fortran compiler..."
   for try_fc in ifort gfortran flang nvfortran pgfortran; do
-    echo "program test\nend" > conftest.f90
+    echo "Testing compiler: $try_fc"
+    printf "program test\nend\n" > conftest.f90
     if command -v $try_fc >/dev/null 2>&1 && $try_fc -o conftest conftest.f90 >/dev/null 2>&1; then
       FC=$try_fc
       echo "Selected Fortran compiler: $FC"
@@ -57,10 +58,32 @@ if [ -z "${FCFLAGS:-}" ]; then
   echo "Default FCFLAGS: $FCFLAGS"
 fi
 
+case "$FC" in
+  ifort)
+    DEBUGFLAGS="-g -traceback -check all"
+    ;;
+  gfortran)
+    DEBUGFLAGS="-g -fcheck=all -Wall -fbacktrace"
+    ;;
+  nvfortran|pgfortran)
+    DEBUGFLAGS="-g -Mbounds -Mchkptr"
+    ;;
+  flang)
+    DEBUGFLAGS="-g -Wall"
+    ;;
+  *)
+    DEBUGFLAGS="-g"
+    ;;
+esac
+
 # --- Detect LAPACK/BLAS ---
 if [ -z "${LIBS:-}" ]; then
   echo "Probing for LAPACK/BLAS linkage..."
-  echo "      program test\n      double precision a(2,2), b(2)\n      integer ipiv(2), info\n      call dgesv(2,1,a,2,ipiv,b,2,info)\n      end" > conftest.f90
+  echo "program test" > conftest.f90
+  echo "double precision a(2,2), b(2)" >> conftest.f90
+  echo "integer ipiv(2), info" >> conftest.f90
+  echo "call dgesv(2,1,a,2,ipiv,b,2,info)" >> conftest.f90
+  echo "end" >> conftest.f90
   for libs_try in "-qmkl" "-mkl" "-lopenblas" "-llapack -lblas"; do
     if $FC $FCFLAGS -o conftest conftest.f90 $libs_try >/dev/null 2>&1; then
       LIBS="$libs_try"
@@ -90,6 +113,7 @@ FCFLAGS="$FCFLAGS"
 LIBS="$LIBS"
 GITREF="$GITREF"
 PREFIX="$PREFIX"
+DEBUGFLAGS="$DEBUGFLAGS"
 EOF
 
 # --- Generate Makefile ---
@@ -99,6 +123,7 @@ sed -e "s|@FC@|$FC|g" \
     -e "s|@LIBS@|$LIBS|g" \
     -e "s|@GITREF@|$GITREF|g" \
     -e "s|@PREFIX@|$PREFIX|g" \
+    -e "s|@DEBUG@|$DEBUGFLAGS|g" \
     Makefile.in > Makefile
 
 # --- Generate bin/nucvib wrapper with hardcoded prefix ---
