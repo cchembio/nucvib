@@ -2,11 +2,15 @@ module mod_nmode
 
   implicit none
 
-  integer, allocatable :: min1D(:),ind(:)
+  integer,          allocatable :: min1D(:),ind(:)
+  double precision, allocatable :: max1D(:,:)
+  double precision, allocatable :: step(:)
 
   integer, allocatable, dimension(:)            :: n1D
   integer, allocatable, dimension(:,:)          :: co1D
+  integer, allocatable, dimension(:)            :: ind1D
   double precision, allocatable, dimension(:,:) :: V1D
+  integer, parameter                            :: maxnc1D=15
   integer, allocatable, dimension(:)            :: nc1D
   integer, allocatable, dimension(:,:,:)        :: ipot1D
   double precision, allocatable, dimension(:,:) :: coeff1D
@@ -14,6 +18,7 @@ module mod_nmode
   integer, allocatable, dimension(:)            :: n2D
   integer, allocatable, dimension(:,:,:)        :: lab2D
   integer, allocatable, dimension(:,:)          :: co2D
+  integer, allocatable, dimension(:,:)          :: ind2D
   double precision, allocatable, dimension(:,:) :: V2D
   integer, allocatable, dimension(:)            :: nc2D
   integer, allocatable, dimension(:,:,:)        :: ipot2D
@@ -22,10 +27,25 @@ module mod_nmode
   integer, allocatable, dimension(:)            :: n3D
   integer, allocatable, dimension(:,:,:,:)      :: lab3D
   integer, allocatable, dimension(:,:)          :: co3D
+  integer, allocatable, dimension(:,:)          :: ind3D
   double precision, allocatable, dimension(:,:) :: V3D
   integer, allocatable, dimension(:)            :: nc3D
   integer, allocatable, dimension(:,:,:)        :: ipot3D
   double precision, allocatable, dimension(:,:) :: coeff3D
+
+  double precision, parameter :: thr1_1D = 0.001 
+  double precision, parameter :: thr1_2D = 0.002
+  double precision, parameter :: thr1_3D = 0.004 
+  double precision, parameter :: thr2_1D = 0.0  
+  double precision, parameter :: thr2_2D = 5.d-7
+  double precision, parameter :: thr2_3D = 1.d-6
+  integer,          parameter :: ifact_fine = 2
+  integer                                       :: n1D_fine
+  double precision, allocatable, dimension(:)   :: step_fine
+  double precision, allocatable, dimension(:,:) :: V1D_fine
+  double precision, allocatable, dimension(:,:) :: V2D_fine
+  double precision, allocatable, dimension(:,:) :: V3D_fine
+  double precision, allocatable, dimension(:,:) :: crit
 
   integer                                       :: ncnd
   integer, allocatable, dimension(:,:)          :: ipotnD
@@ -33,19 +53,20 @@ module mod_nmode
 
 contains
 
-subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
+subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
 
   implicit none
 
-  integer,          intent(in)    :: nko,np
+  integer,          intent(in)    :: nko,np,icut
   double precision, intent(in)    :: scalko(nko)
   integer,          intent(inout) :: sym(nko)
   double precision, intent(in)    :: coord(nko,np)
   double precision, intent(in)    :: en(np)
-  double precision, intent(in)    :: w(np)
+  double precision, intent(inout) :: w(np)
+  double precision, intent(in)    :: ecut
 
   integer :: iko,jko
-  integer :: ip,jp
+  integer :: ip,jp,ip0
   integer :: ipmin,ipmax
   integer :: i,j,k,l,a,b,c,d
   integer :: ij,ik,jk,ab,ac,bc
@@ -57,15 +78,30 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
   double precision :: su
   double precision :: xmax,xmin
   double precision :: Vi,Vij,Vijk
-  double precision :: step(nko)
 
   ! setup
   write(6,'(/1x,"SETTING UP N-MODE EXPANSION"/)')
+  write(6,'(1x,"- Indexing",/1x,"NOTE: N1D INCLUDE ORIGIN FOR EACH COORDINATE",/7x,"DUE TO TECHNICAL REASONS." )') 
+  ! check for reference potential V(0)
+  V0=0.d0
+  do ip=1,np
+    su=0.d0
+    do i=1,nko
+      su=su+abs(coord(i,ip))
+    enddo
+    if(su.gt.1.d-6) cycle
+    ip0=ip
+    V0=en(ip)
+  enddo
+! if(abs(V0).lt.1.d-9) write(6,'(/1x,"!!! NOTE !!! NO REFERENCE POTENTIAL FOUND. ASSUMING POTENTIAL", &
+!                              /13x," ALREADY REFERENCED ACCORDINGLY."/)') 
+  write(6,'(/1x,"****** V0: ",F16.10)') V0
   allocate(ind(nko))
   allocate(n1D(nko))
   allocate(min1D(nko))
+  allocate(max1D(nko,2))
   ! determine steplengths
-  write(6,'(1x,"- Indexing",/1x,"NOTE: N1D INCLUDE ORIGIN FOR EACH COORDINATE",/7x,"DUE TO TECHNICAL REASONS." )') 
+  allocate(step(nko))
   step=0.d0
   do i=1,nko
     jp=0
@@ -83,7 +119,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
     enddo
     step(i)=abs(step(i))
   enddo 
-  write(6,'(/1x,"*** STEPS: ",3F10.4)') step
+  write(6,'(1x,"*** STEPS: ",3F10.4)') step
   ! setup indexing (use step length and min/max in 1D)
   newsym=sym
   do iko=1,nko
@@ -96,6 +132,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
         su=su+abs(coord(jko,ip))
       enddo
       if(su.gt.1.d-6) cycle
+      if(icut.eq.1.and.en(ip)-V0.gt.ecut) cycle
       if(coord(iko,ip).gt.xmax) then
         xmax=coord(iko,ip)
         ipmax=ip
@@ -105,6 +142,8 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
         ipmin=ip
       endif
     enddo
+    max1D(iko,1)=xmin
+    max1D(iko,2)=xmax
     min1D(iko)=nint(xmin/step(iko))
     n1D(iko)=nint((xmax-xmin)/step(iko))+1
     ! check if 1D has symmetry
@@ -123,25 +162,13 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
     endif
 !   write(6,'(I4,2x,2F10.4,2i5)') i,xmin,xmax,n1D(iko),min1D(iko)
   enddo
+  write(6,'(1x,"*** MIN1D: ",3(3x,I3,4x))') abs(MIN1D)
   write(6,'(1x,"***** N1D: ",3(3x,I3,4x))') N1D-1
   ip=count((sym-newsym).ne.0)
   if(ip.ne.0) then
     write(6,'(1x,"***** SYM: ",3(3x,I3,4x)," !!!SYMMETRY ADJUSTED!!!")') newsym
     sym=newsym
   endif
-  ! check for reference potential V(0)
-  V0=0.d0
-  do ip=1,np
-    su=0.d0
-    do i=1,nko
-      su=su+abs(coord(i,ip))
-    enddo
-    if(su.gt.1.d-6) cycle
-    V0=en(ip)
-  enddo
-! if(abs(V0).lt.1.d-9) write(6,'(/1x,"!!! NOTE !!! NO REFERENCE POTENTIAL FOUND. ASSUMING POTENTIAL", &
-!                              /13x," ALREADY REFERENCED ACCORDINGLY."/)') 
-  write(6,'(1x,"****** V0: ",F16.10)') V0
   ! 1D potential conversion
   write(6,'(/1x,"- 1D potentials"/)')
   write(6,'(1x,"*** DIFFERENCE POTENTIAL DUMPED TO: 1D.pot"/)')
@@ -150,7 +177,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
   allocate(co1D(maxval(n1D),nko))
   V1D=0.d0
   co1D=0
-  write(11,'(3F10.4,2F15.10,2F10.4)') 0.d0, 0.d0, 0.d0, en(ip),0.d0, 0.d0
+  write(11,'(3F10.4,2F15.10,2F10.4)') 0.d0, 0.d0, 0.d0, en(ip0),0.d0, 0.d0
   write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
   do i=1,nko
     jp=0
@@ -164,13 +191,17 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
       do j=1,nko
         ind(j)=nint(coord(j,ip)/step(j))-min1D(j)+1
       enddo
+      jp=jp+1
+      if(any(ind.le.0)) then
+        w(ip)=0.d0
+        cycle
+      endif
       Vi=en(ip)-V0
       V1D(ind(i),i)=Vi
       co1D(ind(i),i)=ip
       if(en(ip).gt.1.d-9) write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(j)*coord(j,ip),j=1,nko),en(ip),Vi,Vi*219474.63d0,w(ip)
-      if(abs(w(ip)).gt.1.d-9) jp=jp+1
     enddo
-    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') i,i,jp,n1D(i)-1
+    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') i,i,n1D(i)-1,jp-1
   enddo
   close(11)
   open(unit=11,file='2D.pot',status='REPLACE')
@@ -199,10 +230,15 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
         if(su.gt.1.d-6) cycle
         if(abs(coord(i,ip)).lt.1.d-9) cycle
         if(abs(coord(j,ip)).lt.1.d-9) cycle
-        ab=ab+1
         do k=1,nko
           ind(k)=nint(coord(k,ip)/step(k))-min1D(k)+1
         enddo
+        jp=jp+1
+        if(any(ind.le.0)) then
+          w(ip)=0.d0
+          cycle
+        endif
+        ab=ab+1
         Vij=en(ip)-V0
 !       write(6,'(3I5,2x,2F15.10)') ind,V1D(ind(i),i),V1D(ind(j),j)
         Vij=Vij-V1D(ind(i),i)-V1D(ind(j),j)
@@ -210,10 +246,10 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
         V2D(ab,ij)=Vij
         co2D(ab,ij)=ip
         write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(k)*coord(k,ip),k=1,nko),en(ip),Vij,Vij*219474.63d0,w(ip)
-        if(abs(w(ip)).gt.1.d-9) jp=jp+1
+!       if(abs(w(ip)).gt.1.d-9) jp=jp+1
       enddo
       n2D(ij)=ab
-      write(6,'(1x,"***** I,J: ",2I3,3x,"  IJ:",I3"  N2D(IJ):",2I8)') i,j,ij,jp,ab
+      write(6,'(1x,"***** I,J: ",2I3,3x,"  IJ:",I3"  N2D(IJ):",2I8)') i,j,ij,ab,jp
     enddo
   enddo
   close(11)
@@ -230,7 +266,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
   ijk=0
   write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
   do i=1,nko-2
-    do j=i+1,nko
+    do j=i+1,nko-1
       do k=j+1,nko
         ijk=ijk+1
         abc=0
@@ -242,6 +278,11 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
           do l=1,nko
             ind(l)=nint(coord(l,ip)/step(l))-min1D(l)+1
           enddo
+          jp=jp+1
+          if(any(ind.le.0)) then
+            w(ip)=0.d0
+            cycle
+          endif
           abc=abc+1
           Vijk=en(ip)-V0
           Vijk=Vijk-V1D(ind(i),i)-V1D(ind(j),j)-V1D(ind(k),k)
@@ -255,10 +296,9 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
           V3D(abc,ijk)=Vijk
           co3D(abc,ijk)=ip
           write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(l)*coord(l,ip),l=1,nko),en(ip),Vijk,Vijk*219474.63d0,w(ip)
-          if(abs(w(ip)).gt.1.d-9) jp=jp+1
         enddo loop2
         n3D(ijk)=abc
-        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",2I8)') i,j,k,ijk,jp,abc
+        write(6,'(1x,"*** I,J,K: ",3I3," IJK:",I3" N3D(IJK):",2I8)') i,j,k,ijk,abc,jp
       enddo
     enddo
   enddo
@@ -267,7 +307,79 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w)
 
 end subroutine
 
-subroutine collect_nmode_PES(nko,nd)
+subroutine nmode_init_1D_pots(nko,i)
+
+  implicit none
+
+  integer, intent(in)  :: nko
+  integer, intent(out) :: i
+
+  write(6,'(/1x,"ITERATIVE SURFACE FITTING"/)')
+  i=0
+  allocate(nc1D(nko))
+  allocate(coeff1D(maxnc1D,nko))
+  allocate(ipot1D(maxnc1D,nko,nko))
+  allocate(ind1D(maxval(n1d)))
+  nc1D=0
+  ind1D=0
+  coeff1D=0.d0
+  ipot1D=0
+
+end subroutine
+
+subroutine nmode_init_2D_pots(nko,ij)
+
+  use mod_tools, only: nCk
+
+  implicit none
+
+  integer, intent(in)  :: nko
+  integer, intent(out) :: ij
+
+  integer :: nij
+  integer :: maxnc2D
+
+  ij=0
+  nij=nCk(nko,2)
+  maxnc2D=maxnc1D**2
+  allocate(nc2D(nij))
+  allocate(coeff2D(maxnc2D,nij))
+  allocate(ipot2D(maxnc2D,nko,nij))
+  allocate(ind2D(maxval(n1d)-1,2))
+  nc2D=0
+  ind2D=0
+  coeff2D=0.d0
+  ipot2D=0
+
+end subroutine
+
+subroutine nmode_init_3D_pots(nko,ijk)
+
+  use mod_tools, only: nCk
+
+  implicit none
+
+  integer, intent(in)  :: nko
+  integer, intent(out) :: ijk
+
+  integer :: nijk
+  integer :: maxnc3D
+
+  ijk=0
+  nijk=nCk(nko,3)
+  maxnc3D=maxnc1D**3
+  allocate(nc3D(nijk))
+  allocate(coeff3D(maxnc3D,nijk))
+  allocate(ipot3D(maxnc3D,nko,nijk))
+  allocate(ind3D(maxval(n1d)-1,3))
+  nc3D=0
+  ind3D=0
+  coeff3D=0.d0
+  ipot3D=0
+
+end subroutine
+
+subroutine nmode_collect_PES(nko,nd)
 
   implicit none
 
@@ -356,6 +468,462 @@ subroutine collect_nmode_PES(nko,nd)
   endif
   return
 
-end subroutine collect_nmode_PES
+end subroutine
+
+subroutine nmode_print_PES(nko)
+
+  implicit none
+
+  integer, parameter :: iunit=20
+
+  integer,intent(in) :: nko
+
+  integer :: icnd,iko
+
+  open(unit=iunit,file='nmode.pot',status='REPLACE')
+  do icnd=1,ncnd
+    write(iunit,'(F20.15)',advance='NO') coeffnd(icnd) 
+    do iko=1,nko
+      write(iunit,'(I3)',advance='NO') ipotnd(icnd,iko)
+    enddo
+    write(iunit,*)
+  enddo
+  close(unit=iunit)
+  return
+
+end subroutine
+
+subroutine nmode_build_pot_1D(it,i,isym,npi)
+
+  implicit none
+
+  integer, intent(inout) :: it
+  integer, intent(in)    :: i
+  integer, intent(in)    :: isym,npi
+
+  integer :: psum
+  integer :: nc
+
+  it=it+1
+  ipot1D(:,:,i)=0
+  nc=0
+  do psum=1+isym,2+(1+isym)*(it-1),1+isym
+    nc=nc+1
+    ipot1D(nc,i,i)=psum
+    if(psum.eq.npi-1) exit
+  enddo
+  nc1D(i)=nc
+  return
+
+end subroutine
+
+subroutine nmode_build_pot_2D(it,i,j,ij,isym,npi,jsym,npj)
+
+  implicit none
+
+  integer, intent(inout) :: it
+  integer, intent(in)    :: i,j,ij
+  integer, intent(in)    :: isym,npi
+  integer, intent(in)    :: jsym,npj
+
+  integer :: psum,ip,jp
+  integer :: ijsu,ijpr
+  integer :: nc
+  
+  it=it+1 
+  ipot2D(:,:,ij)=0
+  nc=0
+  ijsu=isym+jsym
+  ijpr=isym*jsym
+  do psum=2+ijsu,2+ijsu+(it-1)*(1+ijpr)
+    do ip=psum-1,1,-1
+      if(ip+mod(ip,2).gt.npi) cycle
+!     if(ip.gt.nc1D(i)*(1+isym)) cycle
+      if(isym.eq.1.and.mod(ip,2).eq.1) cycle
+      jp=psum-ip
+      if(jp+mod(jp,2).gt.npj) cycle
+!     if(jp.gt.nc1D(j)*(1+jsym)) cycle
+      if(jsym.eq.1.and.mod(jp,2).eq.1) cycle
+      nc=nc+1
+      ipot2D(nc,i,ij)=ip
+      ipot2D(nc,j,ij)=jp
+    enddo
+  enddo
+  nc2D(ij)=nc
+  return
+
+end subroutine
+
+subroutine nmode_build_pot_3D(it,i,j,k,ijk,isym,npi,jsym,npj,ksym,npk)
+
+  implicit none
+
+  integer, intent(inout) :: it
+  integer, intent(in)    :: i,j,k,ijk
+  integer, intent(in)    :: isym,npi
+  integer, intent(in)    :: jsym,npj
+  integer, intent(in)    :: ksym,npk
+
+  integer :: psum,ip,jp,kp
+  integer :: ijksu,ijkpr
+  integer :: nc
+
+  it=it+1 
+  ipot3D(:,:,ijk)=0
+  ijksu=isym+jsym+ksym
+  ijkpr=isym*jsym*ksym
+  nc=0
+  do psum=3+ijksu,3+ijksu+(it-1)*(1+ijkpr)
+    do ip=psum,1,-1
+      if(ip+mod(ip,2).gt.npi) cycle
+!     if(ip.gt.nc1D(i)*(1+isym)) cycle
+      if(isym.eq.1.and.mod(ip,2).eq.1) cycle
+      do jp=psum,1,-1
+        if(jp+mod(jp,2).gt.npj) cycle
+!       if(jp.gt.nc1D(j)*(1+jsym)) cycle
+        if(jsym.eq.1.and.mod(jp,2).eq.1) cycle
+        do kp=psum,1,-1
+          if(kp+mod(kp,2).gt.npk) cycle
+!         if(kp.gt.nc1D(k)*(1+ksym)) cycle
+          if(ksym.eq.1.and.mod(kp,2).eq.1) cycle
+          if(ip+jp+kp.ne.psum) cycle
+          nc=nc+1
+          ipot3D(nc,i,ijk)=ip
+          ipot3D(nc,j,ijk)=jp
+          ipot3D(nc,k,ijk)=kp
+        enddo
+      enddo
+    enddo
+  enddo
+  nc3D(ijk)=nc
+  return
+
+end subroutine
+
+subroutine build_fine_grid_1D(nko)
+
+  implicit none
+
+  integer, intent(in) :: nko
+
+  integer, save :: init=0
+ 
+  if(init.eq.1) return
+  n1D_fine=ifact_fine*maxval(n1D,1)
+  allocate(V1D_fine(n1D_fine,nko))
+  allocate(step_fine(nko))
+  step_fine(:)=(max1D(:,2)-max1D(:,1))/(n1D_fine-1)
+  allocate(crit(2,2))
+  init=1
+  return
+
+end subroutine
+
+subroutine build_fine_grid_2D(nko)
+
+  implicit none
+
+  integer, intent(in) :: nko
+
+  integer, save :: init=0
+  integer       :: nn
+ 
+  if(init.eq.1) return
+  nn=nko*(nko-1)/2
+  allocate(V2D_fine(n1D_fine**2,nn))
+  init=1
+  return
+
+end subroutine
+
+subroutine build_fine_grid_3D(nko)
+
+  implicit none
+
+  integer, intent(in) :: nko
+
+  integer, save :: init=0
+  integer       :: nnn
+ 
+  if(init.eq.1) return
+  nnn=nko*(nko-1)*(nko-2)/6
+  allocate(V3D_fine(n1D_fine**3,nnn))
+  init=1
+  return
+
+end subroutine
+
+subroutine eval_fine_grid_1D(nko,iter,idx,i,nc,cv,ip,ncm,iconv)
+
+  implicit none
+
+  integer,          intent(in)  :: nko,iter
+  integer                       :: idx,i
+  integer,          intent(in)  :: nc,ncm
+  double precision, intent(in)  :: cv(nc)
+  integer,          intent(in)  :: ip(ncm,nko)
+  integer,          intent(out) :: iconv
+
+  double precision :: potfu
+  double precision :: V
+  double precision :: x(1)
+
+  integer :: igx,ng
+
+  iconv = -1
+  if(iter.gt.1) iconv=0
+  x(1)=max1D(idx,1)-step_fine(idx)
+  ng=0
+  do igx=1,n1D_fine
+    x(1)=x(1)+step_fine(idx)
+    ng=ng+1
+    V = potfu(1,x,nc,cv,ip) 
+    V1D_fine(ng,idx) = V   
+  enddo
+  call chk_conv_1D(i,iconv)
+  return
+
+end subroutine
+
+subroutine eval_fine_grid_2D(nko,iter,idx,jdx,ij,nc,cv,ip,ncm,iconv)
+
+  implicit none
+
+  integer,          intent(in)  :: nko,iter
+  integer,          intent(in)  :: idx,jdx,ij
+  integer,          intent(in)  :: nc,ncm
+  double precision, intent(in)  :: cv(nc)
+  integer,          intent(in)  :: ip(ncm,nko)
+  integer,          intent(out) :: iconv
+
+  double precision :: potfu
+  double precision :: V
+  double precision :: x(2)
+
+  integer :: igx,jgx,ng
+ 
+  iconv = -1
+  if(iter.gt.1) iconv=0
+  ng=0
+  x(1)=max1D(idx,1)-step_fine(idx)
+  do igx=1,n1D_fine
+    x(1)=x(1)+step_fine(idx)
+    if(abs(x(1)).lt.1.d-9) cycle
+    x(2)=max1D(jdx,1)-step_fine(jdx)
+    do jgx=1,n1D_fine
+      x(2)=x(2)+step_fine(jdx)
+      if(abs(x(2)).lt.1.d-9) cycle
+      V = potfu(2,x,nc,cv,ip) 
+      ng=ng+1
+      V2D_fine(ng,ij) = V   
+    enddo
+  enddo
+  call chk_conv_2D(ij,iconv)
+  return
+
+end subroutine
+
+subroutine eval_fine_grid_3D(nko,iter,idx,jdx,kdx,ijk,nc,cv,ip,ncm,iconv)
+
+  implicit none
+
+  integer,          intent(in)  :: nko,iter
+  integer,          intent(in)  :: idx,jdx,kdx,ijk
+  integer,          intent(in)  :: nc,ncm
+  double precision, intent(in)  :: cv(nc)
+  integer,          intent(in)  :: ip(ncm,nko)
+  integer,          intent(out) :: iconv
+
+  double precision :: potfu
+  double precision :: V
+  double precision :: x(3)
+
+  integer :: igx,jgx,kgx,ng
+
+  iconv = -1
+  if(iter.gt.1) iconv=0
+  ng=0
+  x(1)=max1D(idx,1)-step_fine(idx)
+  do igx=1,n1D_fine
+    x(1)=x(1)+step_fine(idx)
+    if(abs(x(1)).lt.1.d-9) cycle
+    x(2)=max1D(jdx,1)-step_fine(jdx)
+    do jgx=1,n1D_fine
+      x(2)=x(2)+step_fine(jdx)
+      if(abs(x(2)).lt.1.d-9) cycle
+      x(3)=max1D(kdx,1)-step_fine(kdx)
+      do kgx=1,n1D_fine
+        x(3)=x(3)+step_fine(kdx)
+        if(abs(x(3)).lt.1.d-9) cycle
+        V = potfu(3,x,nc,cv,ip) 
+        ng=ng+1
+        V3D_fine(ng,ijk) = V   
+      enddo
+    enddo
+  enddo
+  call chk_conv_3D(ijk,iconv)
+  return
+
+end subroutine
+
+subroutine chk_conv_1D(isurf,iconv)
+
+  implicit none 
+
+  integer, intent(in)  :: isurf
+  integer, intent(out) :: iconv
+
+  double precision       :: tau, taur
+
+  integer :: ig,ng
+
+  crit(1,1) = crit(2,1)
+  tau=0.d0 
+  ng=0
+  do ig=1,n1D_fine
+    ng=ng+1
+    if(ig.eq.1.or.ig.eq.n1D_fine) cycle
+    tau = tau + abs(V1D_fine(ng,isurf))
+  enddo
+  tau = tau/(n1D_fine-2)
+  crit(2,1) = tau
+  if(iconv.lt.0) then
+    crit(1,1) = tau
+    return
+  endif
+  taur = crit(1,1)
+  if(abs(taur/tau-1.d0).lt.thr1_1D) iconv=1
+! if(taur/tau-1.d0.lt.0.d0) iconv=0
+  return
+
+end subroutine
+
+subroutine chk_conv_2D(isurf,iconv)
+
+  implicit none 
+
+  integer, intent(in)  :: isurf
+  integer, intent(out) :: iconv
+
+  double precision       :: V, tau, taur
+
+  integer :: ig,jg,ng,gmid
+  integer, dimension(2) :: gp
+
+  gmid=nint(dble(n1D_fine)/2.d0)
+  crit(1,1) = crit(2,1)
+  tau=0.d0 
+  ng=0
+  do ig=1,n1D_fine
+    if(ig.eq.gmid) cycle
+    gp(1)=ig
+    do jg=1,n1D_fine
+      if(jg.eq.gmid) cycle
+      gp(2)=jg
+      ng=ng+1
+      if(any(gp.eq.1).or.any(gp.eq.n1D_fine)) cycle
+      V = V2D_fine(ng,isurf)
+      tau = tau + abs(V)
+!     call add_lower_dim(2,isurf,gp,V)
+    enddo
+  enddo
+  tau = tau/(n1D_fine-3)**2
+  crit(2,1) = tau
+  if(iconv.lt.0) then
+    crit(1,1) = tau
+    return
+  endif
+  taur = crit(1,1)
+  if(abs(taur/tau-1.d0).lt.thr1_2D) iconv=1
+! crit(1,2)=tau
+! crit(2,2)=tau*tau
+! if(tau*tau.lt.thr2_2D) iconv=2
+  return
+
+end subroutine
+
+subroutine chk_conv_3D(isurf,iconv)
+
+  implicit none 
+
+  integer, intent(in)  :: isurf
+  integer, intent(out) :: iconv
+
+  double precision       :: V, tau, taur
+
+  integer :: ig,jg,kg,ng,gmid
+  integer, dimension(3) :: gp
+
+  gmid=nint(dble(n1D_fine)/2.d0)
+  crit(1,1) = crit(2,1)
+  tau=0.d0 
+  ng=0
+  do ig=1,n1D_fine
+    if(ig.eq.gmid) cycle
+    gp(1)=ig
+    do jg=1,n1D_fine
+      if(jg.eq.gmid) cycle
+      gp(2)=jg
+      do kg=1,n1D_fine
+        if(kg.eq.gmid) cycle 
+        gp(3)=kg
+        ng=ng+1
+        if(any(gp.eq.1).or.any(gp.eq.n1D_fine)) cycle
+        V = V3D_fine(ng,isurf)
+        tau = tau + abs(V)
+!       call add_lower_dim(3,isurf,gp,V)
+      enddo
+    enddo
+  enddo
+  tau = tau/(n1D_fine-3)**3
+  crit(2,1) = tau
+  if(iconv.lt.0) then
+    crit(1,1) = tau
+    return
+  endif
+  taur = crit(1,1)
+  if(abs(taur/tau-1.d0).lt.thr1_3D) iconv=1
+! if(taur/tau-1.d0.lt.0.d0) iconv=0
+! crit(1,2)=tau
+! crit(2,2)=tau*tau
+! if(tau*tau.lt.thr2_3D) iconv=2
+  return
+
+end subroutine
+
+subroutine nmode_eval_pot_nD(nko,np,coord,e,ef,sig,imode)
+
+  implicit none
+
+  integer,          intent(in)    :: nko,np,imode
+  double precision, intent(in)    :: coord(nko,np)
+  double precision, intent(in)    :: e(np)
+  double precision, intent(out)   :: ef(np)
+  double precision, intent(out)   :: sig
+
+  double precision :: potfu
+
+  double precision, allocatable, dimension(:) :: den
+
+  integer :: ip,izero
+
+  sig=0.d0
+  allocate(den(np))
+  den=1.d0
+  if(imode.eq.1) den=e
+  izero=0
+  do ip=1,np
+    ef(ip) = potfu(nko,coord(1,ip),ncnd,coeffnD,ipotnD) 
+    if(abs(den(ip)).lt.1.d-12) then
+      izero=izero+1
+      cycle
+    endif
+    sig = sig + ((e(ip)-ef(ip))/den(ip))**2
+  enddo
+  deallocate(den)
+  sig = sqrt(sig/dble(np-1-izero))
+  return
+
+end subroutine
 
 end module

@@ -1,3 +1,5 @@
 # ignore compiled executable
 nucvib.x
 nucfit.x
+nucinp.x
+nucvib

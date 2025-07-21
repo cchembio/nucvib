@@ -10,25 +10,24 @@ module mod_hermite
   DOUBLE PRECISION, PARAMETER :: PI=3.141592653589793238462643383279502884197d0
   DOUBLE PRECISION, PARAMETER :: SQRTPI=DSQRT(PI)
 
-  double precision, allocatable, dimension(:,:,:) :: h1,h2,h3
-  double precision, allocatable, dimension(:)     :: xq1,xq2,xq3
-  double precision, allocatable, dimension(:)     :: xj1,xj2,xj3
-
   double precision, allocatable :: FAKUL(:)
 
 CONTAINS
 
 SUBROUTINE HERPOL(MM1,NDMAX,H,XQ,XJ,iprt)
 
+  use mod_fbr_dat, only: maxmpu,maxnfu
+
   IMPLICIT NONE
  
   INTEGER, INTENT(IN) :: MM1,NDMAX,iprt
-  DOUBLE PRECISION, INTENT(INOUT)  :: H(NDMAX,MM1,3),XQ(MM1),XJ(MM1)
+  DOUBLE PRECISION, INTENT(INOUT)  :: H(maxnfu,maxmpu,3),XQ(maxmpu),XJ(maxmpu)
  
   DOUBLE PRECISION :: X(mm1),C(mm1,mm1)
   DOUBLE PRECISION :: HM,A1
   INTEGER :: I,J,K,L,LL,IM1,IM2,JM1,I1,I2
 
+  IF(iprt.ne.0) write(6,'(/1X,"ENTERING HERPOL WITH NFU: ",I3," AND MPU: ",I3,/)') NDMAX,MM1
   if(.not.allocated(fakul)) then
     allocate(FAKUL(100))
     CALL FAK(100)
@@ -102,6 +101,18 @@ SUBROUTINE HERPOL(MM1,NDMAX,H,XQ,XJ,iprt)
       ENDDO
     ENDDO
   ENDDO
+  IF(iprt.ne.0) write(6,'(/1X,"HERMITE POLYNOMIALS, 1. DERIVATIVE AND 2. DERIVATIVE",/)')
+  IF(iprt.ne.0) then
+    do I=1,NDMAX
+      write(6,'(1x,I3)',advance='NO') I-1
+      DO J=1,MM1
+        write(6,'(I3)',advance='NO') J
+        WRITE(6,'(3F20.15)') (H(I,J,K),K=1,3)
+        if(J.ne.MM1) write(6,'(4x)',advance='NO')
+      enddo
+      write(6,*)
+    enddo
+  ENDIF
 !  IF(H(1,1,3).NE.H(1,1
   RETURN
 END SUBROUTINE
@@ -271,7 +282,7 @@ DOUBLE PRECISION FUNCTION HER(X,IV)
   INTEGER, INTENT(IN) :: IV
   DOUBLE PRECISION, INTENT(IN) :: X
 
-  DOUBLE PRECISION :: C(50),NORM
+  DOUBLE PRECISION :: C(80),NORM
   INTEGER :: I,M
 
   M=IV+1

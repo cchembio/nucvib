@@ -1,1229 +1,209 @@
-module mod_expectation
+subroutine setup_fbr_expectation(nD,ylam,qco,iprt)
+
+  use mod_fbr_dat
 
   implicit none
 
-  double precision, allocatable, dimension(:,:,:) :: qop
-  double precision, allocatable, dimension(:)     :: qexp
-  double precision, allocatable, dimension(:,:,:) :: q2op
-  double precision, allocatable, dimension(:)     :: q2exp
-  double precision, allocatable, dimension(:,:,:) :: qqop
-  double precision, allocatable, dimension(:)     :: qqexp
+  integer, intent(in) :: nD
+  integer, intent(in) :: ylam(nD)
+  integer, intent(in) :: qco(nD,nD)
+  integer, intent(in) :: iprt
 
-  double precision, allocatable, dimension(:,:,:) :: xop
-  double precision, allocatable, dimension(:)     :: xexp
-  double precision, allocatable, dimension(:,:,:) :: x2op
-  double precision, allocatable, dimension(:)     :: x2exp
-  double precision, allocatable, dimension(:,:,:) :: xyop
-  double precision, allocatable, dimension(:)     :: xyexp
+  call alloc_operators(nD,nbas,iprt)
+  call build_operators_nD(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
+  if(iprt.eq.99) call print_operators(nD,nbas)
+  return
 
-contains
+end subroutine
 
-subroutine alloc_qn_operators(nko,nbas)
+subroutine alloc_operators(nD,nbas,iprt)
+
+  use mod_memory
+  use mod_exp_dat
 
   implicit none
 
-  integer, intent(in) :: nko,nbas
+  integer, intent(in) :: nD,nbas,iprt
 
-  allocate(qop(nbas,nbas,nko))
+  call malloc(qop,nbas,nbas,nD,"qOP")
   qop=0.d0
-  allocate(qexp(nko))
+  call malloc(qexp,nD,"qexp")
   qexp=0.d0
-  allocate(q2op(nbas,nbas,nko))
+  call malloc(q2op,nbas,nbas,nD,"q2OP")
   q2op=0.d0
-  allocate(q2exp(nko))
+  call malloc(q2exp,nD,"q2exp")
   q2exp=0.d0
-  allocate(xop(nbas,nbas,nko))
+  call malloc(xop,nbas,nbas,nD,"xOP")
   xop=0.d0
-  allocate(xexp(nko))
+  call malloc(xexp,nD,"xexp")
   xexp=0.d0
-  allocate(x2op(nbas,nbas,nko))
+  call malloc(x2op,nbas,nbas,nD,"x2OP")
   x2op=0.d0
-  allocate(x2exp(nko))
+  call malloc(x2exp,nD,"x2exp")
   x2exp=0.d0
-  if(nko.eq.3) then
-    allocate(qqop(nbas,nbas,nko))
+  if(nD.eq.3) then
+    call malloc(qqop,nbas,nbas,nD,"qqOP")
     qqop=0.d0
-    allocate(qqexp(nko))
+    call malloc(qqexp,nD,"qqexp")
     qqexp=0.d0
-    allocate(xyop(nbas,nbas,nko))
+    call malloc(xyop,nbas,nbas,nD,"xyOP")
     xyop=0.d0
-    allocate(xyexp(nko))
+    call malloc(xyexp,nD,"xyexp")
     xyexp=0.d0
   endif
+  if(iprt.ne.0) call mem_report("EXPECTATION")
 
 end subroutine
 
-subroutine build_q_operator_1d(nko,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
+subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
+
+  use mod_exp_dat
+  use mod_fbr_dat, only: maxnfu,maxmpu
 
   implicit none
 
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
+  integer,          intent(in)  :: nD
+  double precision, intent(in)  :: ylam(nD)
+  double precision, intent(in)  :: qco(nD,nD)
+  integer,          intent(in)  :: mpu(maxmpu)
+  double precision, intent(in)  :: HOn(maxnfu,maxmpu,3,nD)
+  double precision, intent(in)  :: XQn(maxmpu,nD)
+  double precision, intent(in)  :: XJn(maxmpu,nD)
+  integer,          intent(in)  :: nbas
+  integer,          intent(in)  :: bas(nbas,nD)
 
-  integer :: iko
-  integer :: i1,n1
-  integer :: iu,iv
-  integer :: ic
-  integer :: icnt
-  integer :: ierr
+  integer :: iD,jD,kD
+  integer :: ig(nD)
+  integer :: iend
 
-  double precision :: su
-  double precision :: ax
+  double precision :: qy(nD)
+  double precision :: q(nD)
+  double precision :: one(nD)
+  double precision :: abc(nbas),abd(nbas)
+  double precision :: xyz(nD)
+
+  one=1.d0
+  ig=1 
+  do
+    call gauss_int_gridp(nD,ig,XQn,one,q)
+    call gauss_int_gridp(nD,ig,XQn,ylam,qy)
+    call convert_q2xyz(nD,qco,qy,xyz)
+    call gauss_int_setup_braket(nD,nbas,ig,bas,HOn,XJn,abc,abd)
+    kD=0
+    do iD=1,nD
+      ! q-Operator
+      call gauss_int_add_op(nbas,q(iD),abc,abd,qop(1,1,iD))
+      ! x-Operator
+      call gauss_int_add_op(nbas,xyz(iD),abc,abd,xop(1,1,iD))
+      ! q^2-Operator
+      call gauss_int_add_op(nbas,q(iD)*q(iD),abc,abd,q2op(1,1,iD))
+      ! x^2-Operator
+      call gauss_int_add_op(nbas,xyz(iD)*xyz(iD),abc,abd,x2op(1,1,iD))
+      if(nD.lt.3) cycle
+      do jD=iD+1,nD
+        kD=kD+1
+        ! qiqj-Operator
+        call gauss_int_add_op(nbas,q(iD)*q(jD),abc,abd,qqop(1,1,kD))
+        ! xy-Operator
+        call gauss_int_add_op(nbas,xyz(iD)*xyz(jD),abc,abd,xyop(1,1,kD))
+      enddo
+    enddo
+    call gauss_int_iterate(nD,ig,mpu,iend)
+    if(iend.eq.nD) exit
+  enddo
+  return
+
+end subroutine
+
+subroutine gauss_int_add_op(nb,op_val,bra,ket,fbr_op)
+
+  implicit none
+
+  integer, intent(in) :: nb
+  double precision, intent(in)  :: op_val
+  double precision, intent(in)  :: bra(nb)
+  double precision, intent(in)  :: ket(nb)
+  double precision, intent(out) :: fbr_op(nb,nb) 
+
+  integer :: ib,jb
+
   double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
  
-  iko=1 
-  do i1=1,m1
-    ! Integration point and weight
-    xq=xq1(i1)
-    ax=xj1(i1)
-    ! set up bra/kets
-    do iu=1,nn
-      n1=bas(1,iu)
-      abc(iu)=h1(n1,i1,1)
-      abd(iu)=abc(iu)*ax
-    enddo
-    ! outer product update of q-operator
-    do iu=1,nn
-      y=abc(iu)*xq
-      do iv=1,iu
-        qop(iv,iu,iko)=qop(iv,iu,iko)+y*abd(iv)
-        qop(iu,iv,iko)=qop(iv,iu,iko)
-      enddo
+  do ib=1,nb
+    y=bra(ib)*op_val
+    do jb=1,ib
+      fbr_op(jb,ib)=fbr_op(jb,ib)+y*ket(jb)
+      fbr_op(ib,jb)=fbr_op(jb,ib)
     enddo
   enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q-OPERATOR MATRIX"/)')
-    do iu=1,nn
-      do iv=1,nn
-        write(6,'(F8.2)',advance='NO') qop(iv,iu,1)
-      enddo
-      write(6,*)
-    enddo
-  endif
   return
 
 end subroutine
 
-subroutine build_x_operator_1d(nko,ylam,qcoord,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
+subroutine print_operators(nD,nbas)
+
+  use mod_tools, only: matrix_print
+  use mod_exp_dat
 
   implicit none
 
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
+  integer, parameter :: nmax=20
 
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: iu,iv
+  integer, intent(in) :: nD,nbas
 
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
+  integer :: iD,jD,kD
 
-  iko=1 
-  do i1=1,m1
-    ! Integration point and weight
-    xq(1)=xq1(i1)*ylam(1)
-    ax=xj1(i1)
-    ! coordinate transformation
-    do jko=1,nko
-      su=0.d0
-      do kko=1,nko
-        su=su+qcoord(jko,kko)*xq(kko)
-      enddo
-      xyz(jko)=su
-    enddo
-    ! set up bra/kets
-    do iu=1,nn
-      n1=bas(1,iu)
-      abc(iu)=h1(n1,i1,1)
-      abd(iu)=abc(iu)*ax
-    enddo
-    ! outer product update of q-operator
-    do iu=1,nn
-      y=abc(iu)*xyz(1)
-      do iv=1,iu
-        xop(iv,iu,1)=xop(iv,iu,1)+y*abd(iv)
-        xop(iu,iv,1)=xop(iv,iu,1)
-      enddo
+  write(6,'(/1x,"Q-OPERATOR MATRIX")')
+  do iD=1,nD
+    write(6,'(/1x,"Coordinate  ",I1)') iD
+    call matrix_print(nbas,min(nmax,nbas),qop(1,1,iD),1.d0)
+  enddo
+  write(6,'(//1x,"X-OPERATOR MATRIX")')
+  do iD=1,nD
+    write(6,'(/1x,"Coordinate  ",I1)') iD
+    call matrix_print(nbas,min(nmax,nbas),xop(1,1,iD),1.d0)
+  enddo
+  write(6,'(//1x,"Q**2-OPERATOR MATRIX")')
+  do iD=1,nD
+    write(6,'(/1x,"Coordinate  ",I1)') iD
+    call matrix_print(nbas,min(nmax,nbas),q2op(1,1,iD),1.d0)
+  enddo
+  write(6,'(//1x,"X**2-OPERATOR MATRIX")')
+  do iD=1,nD
+    write(6,'(/1x,"Coordinate  ",I1)') iD
+    call matrix_print(nbas,min(nmax,nbas),x2op(1,1,iD),1.d0)
+  enddo
+  if(nD.lt.3) return
+  write(6,'(//1x,"QiQj-OPERATOR MATRIX")')
+  kD=0
+  do iD=1,nD
+    do jD=iD+1,nD
+      kD=kD+1
+      write(6,'(/1x,"Coordinates ","(",I1,",",I1,")")') iD,jD
+      call matrix_print(nbas,min(nmax,nbas),qqop(1,1,kD),1.d0)
     enddo
   enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X-OPERATOR MATRIX"/)')
-    do iu=1,nn
-      do iv=1,nn
-        write(6,'(F8.2)',advance='NO') xop(iv,iu,1)
-      enddo
-      write(6,*)
+  write(6,'(//1x,"XY-OPERATOR MATRIX")')
+  kD=0
+  do iD=1,nD
+    do jD=iD+1,nD
+      kD=kD+1
+      write(6,'(/1x,"Coordinates ","(",I1,",",I1,")")') iD,jD
+      call matrix_print(nbas,min(nmax,nbas),xyop(1,1,kD),1.d0)
     enddo
-  endif
+  enddo
   return
 
 end subroutine
 
-subroutine build_q2_operator_1d(nko,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
+subroutine eval_q_expect(nD,nbas,wfu)
+
+  use mod_tools, only: matrix_print,vector_print
+  use mod_exp_dat
 
   implicit none
 
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: iu,iv
-  integer :: ic
-  integer :: icnt
-  integer :: ierr
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
- 
-  iko=1 
-  do i1=1,m1
-    ! Integration point and weight
-    xq=xq1(i1)*xq1(i1)
-    ax=xj1(i1)
-    ! set up bra/kets
-    do iu=1,nn
-      n1=bas(1,iu)
-      abc(iu)=h1(n1,i1,1)
-      abd(iu)=abc(iu)*ax
-    enddo
-    ! outer product update of q-operator
-    do iu=1,nn
-      y=abc(iu)*xq
-      do iv=1,iu
-        q2op(iv,iu,iko)=q2op(iv,iu,iko)+y*abd(iv)
-        q2op(iu,iv,iko)=q2op(iv,iu,iko)
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q**2-OPERATOR MATRIX"/)')
-    do iu=1,nn
-      do iv=1,nn
-        write(6,'(F8.2)',advance='NO') q2op(iv,iu,iko)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_x2_operator_1d(nko,ylam,qcoord,nf1,m1,h1,xq1,xj1,nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  iko=1 
-  do i1=1,m1
-    ! Integration point and weight
-    xq(1)=xq1(i1)*ylam(1)
-    ax=xj1(i1)
-    ! coordinate transformation
-    do jko=1,nko
-      su=0.d0
-      do kko=1,nko
-        su=su+qcoord(jko,kko)*xq(kko)
-      enddo
-      xyz(jko)=su
-    enddo
-    ! set up bra/kets
-    do iu=1,nn
-      n1=bas(1,iu)
-      abc(iu)=h1(n1,i1,1)
-      abd(iu)=abc(iu)*ax
-    enddo
-    ! outer product update of q-operator
-    do iu=1,nn
-      y=abc(iu)*xyz(1)*xyz(1)
-      do iv=1,iu
-        x2op(iv,iu,1)=x2op(iv,iu,1)+y*abd(iv)
-        x2op(iu,iv,1)=x2op(iv,iu,1)
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X**2-OPERATOR MATRIX"/)')
-    do iu=1,nn
-      do iv=1,nn
-        write(6,'(F8.2)',advance='NO') x2op(iv,iu,1)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_q_operator_2d(nko,nf1,nf2,m1,m2,h1,xq1,xj1,h2,xq2,xj2,nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: iu,iv
-
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        ! Integration point and weight
-        select case (iko)
-          case (1)
-            xq=xq1(i1)
-          case (2)
-            xq=xq2(i2)
-        end select
-        ax=xj1(i1)*xj2(i2)
-        ! set up bra/kets
-        do iu=1,nn
-          n1=bas(1,iu)
-          n2=bas(2,iu)
-          abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)
-          abd(iu)=abc(iu)*ax
-        enddo
-        ! outer product update of q-operator
-        do iu=1,nn
-          y=abc(iu)*xq
-          do iv=1,iu
-            qop(iv,iu,iko)=qop(iv,iu,iko)+y*abd(iv)
-            qop(iu,iv,iko)=qop(iv,iu,iko)
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') qop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_x_operator_2d(nko,ylam,qcoord,nf1,nf2,m1,m2,h1,xq1,xj1,h2,xq2,xj2,nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        ! Integration point and weight
-        xq=0.d0
-        select case (iko)
-          case (1)
-            xq(1)=xq1(i1)*ylam(1)
-          case (2)
-            xq(2)=xq2(i2)*ylam(2)
-        end select
-        ax=xj1(i1)*xj2(i2)
-        ! coordinate transformation
-        do jko=1,nko
-          su=0.d0
-          do kko=1,nko
-            su=su+qcoord(jko,kko)*xq(kko)
-          enddo
-          xyz(jko)=su
-        enddo
-        ! set up bra/kets
-        do iu=1,nn
-          n1=bas(1,iu)
-          n2=bas(2,iu)
-          abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)
-          abd(iu)=abc(iu)*ax
-        enddo
-        ! outer product update of q-operator
-        do iu=1,nn
-          y=abc(iu)*xyz(iko)
-          do iv=1,iu
-            xop(iv,iu,iko)=xop(iv,iu,iko)+y*abd(iv)
-            xop(iu,iv,iko)=xop(iv,iu,iko)
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') xop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_q2_operator_2d(nko,nf1,nf2,m1,m2,h1,xq1,xj1,h2,xq2,xj2,nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: iu,iv
-
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        ! Integration point and weight
-        select case (iko)
-          case (1)
-            xq=xq1(i1)*xq1(i1)
-          case (2)
-            xq=xq2(i2)*xq2(i2)
-        end select
-        ax=xj1(i1)*xj2(i2)
-        ! set up bra/kets
-        do iu=1,nn
-          n1=bas(1,iu)
-          n2=bas(2,iu)
-          abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)
-          abd(iu)=abc(iu)*ax
-        enddo
-        ! outer product update of q-operator
-        do iu=1,nn
-          y=abc(iu)*xq
-          do iv=1,iu
-            q2op(iv,iu,iko)=q2op(iv,iu,iko)+y*abd(iv)
-            q2op(iu,iv,iko)=q2op(iv,iu,iko)
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q**2-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') q2op(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_x2_operator_2d(nko,ylam,qcoord,nf1,nf2,m1,m2,h1,xq1,xj1,h2,xq2,xj2,nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        ! Integration point and weight
-        xq=0.d0
-        select case (iko)
-          case (1)
-            xq(1)=xq1(i1)*ylam(1)
-          case (2)
-            xq(2)=xq2(i2)*ylam(2)
-        end select
-        ax=xj1(i1)*xj2(i2)
-        ! coordinate transformation
-        do jko=1,nko
-          su=0.d0
-          do kko=1,nko
-            su=su+qcoord(jko,kko)*xq(kko)
-          enddo
-          xyz(jko)=su
-        enddo
-        ! set up bra/kets
-        do iu=1,nn
-          n1=bas(1,iu)
-          n2=bas(2,iu)
-          abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)
-          abd(iu)=abc(iu)*ax
-        enddo
-        ! outer product update of q-operator
-        do iu=1,nn
-          y=abc(iu)*xyz(iko)*xyz(iko)
-          do iv=1,iu
-            x2op(iv,iu,iko)=x2op(iv,iu,iko)+y*abd(iv)
-            x2op(iu,iv,iko)=x2op(iv,iu,iko)
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X**2-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') x2op(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_q_operator_3d(nko,nf1,nf2,nf3,m1,m2,m3, &
-                               h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                               nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        do i3=1,m3
-          ! Integration point and weight
-          select case (iko)
-            case (1)
-              xq=xq1(i1)
-            case (2)
-              xq=xq2(i2)
-            case (3)
-              xq=xq3(i3)
-          end select
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          ! set up bra/kets
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xq
-            do iv=1,iu
-              qop(iv,iu,iko)=qop(iv,iu,iko)+y*abd(iv)
-              qop(iu,iv,iko)=qop(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') qop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_x_operator_3d(nko,ylam,qcoord,nf1,nf2,nf3,m1,m2,m3, &
-                               h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                               nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      xq(1)=xq1(i1)*ylam(1)
-      do i2=1,m2
-        xq(2)=xq2(i2)*ylam(2)
-        do i3=1,m3
-          xq(3)=xq3(i3)*ylam(3)
-          ! coordinate transformation
-          do jko=1,nko
-            su=0.d0
-            do kko=1,nko
-              su=su+qcoord(jko,kko)*xq(kko)
-            enddo
-            xyz(jko)=su
-          enddo
-          ! set up bra/kets
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xyz(iko)
-            do iv=1,iu
-              xop(iv,iu,iko)=xop(iv,iu,iko)+y*abd(iv)
-              xop(iu,iv,iko)=xop(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') xop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_q2_operator_3d(nko,nf1,nf2,nf3,m1,m2,m3, &
-                                h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                                nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        do i3=1,m3
-          ! Integration point and weight
-          select case (iko)
-            case (1)
-              xq=xq1(i1)*xq1(i1)
-            case (2)
-              xq=xq2(i2)*xq2(i2)
-            case (3)
-              xq=xq3(i3)*xq3(i3)
-          end select
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          ! set up bra/kets
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xq
-            do iv=1,iu
-              q2op(iv,iu,iko)=q2op(iv,iu,iko)+y*abd(iv)
-              q2op(iu,iv,iko)=q2op(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"Q**2-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') q2op(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_x2_operator_3d(nko,ylam,qcoord,nf1,nf2,nf3,m1,m2,m3, &
-                                h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                                nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      xq(1)=xq1(i1)*ylam(1)
-      do i2=1,m2
-        xq(2)=xq2(i2)*ylam(2)
-        do i3=1,m3
-          ! Integration point and weight
-          xq(3)=xq3(i3)*ylam(3)
-          ! coordinate transformation
-          do jko=1,nko
-            su=0.d0
-            do kko=1,nko
-              su=su+qcoord(jko,kko)*xq(kko)
-            enddo
-            xyz(jko)=su
-          enddo
-          ! set up bra/kets
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xyz(iko)*xyz(iko)
-            do iv=1,iu
-              x2op(iv,iu,iko)=x2op(iv,iu,iko)+y*abd(iv)
-              x2op(iu,iv,iko)=x2op(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X**2-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Koordinate ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') x2op(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_qq_operator_3d(nko,nf1,nf2,nf3,m1,m2,m3, &
-                                h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                                nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: ax
-  double precision :: y
-  double precision :: xq
-  double precision :: abc(nn),abd(nn)
-
-  ! order is (1,2), (1,3), (2,3) 
-  do iko=1,nko
-    do i1=1,m1
-      do i2=1,m2
-        do i3=1,m3
-          ! Integration point and weight
-          select case (iko)
-            case (1)
-              xq=xq1(i1)*xq2(i2)
-            case (2)
-              xq=xq2(i2)*xq3(i3)
-            case (3)
-              xq=xq2(i2)*xq3(i3)
-          end select
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          ! set up bra/kets
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xq
-            do iv=1,iu
-              qqop(iv,iu,iko)=qqop(iv,iu,iko)+y*abd(iv)
-              qqop(iu,iv,iko)=qqop(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"QiQj-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Pair       ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') qqop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine build_xy_operator_3d(nko,ylam,qcoord,nf1,nf2,nf3,m1,m2,m3, &
-                                h1,xq1,xj1,h2,xq2,xj2,h3,xq3,xj3, &
-                                nn,bas,iprt)
-
-  implicit none
-
-  ! coordinate
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: ylam(nko)
-  double precision, intent(in)  :: qcoord(nko,nko)
-  ! basis functions in numerical integration representation
-  integer,          intent(in)  :: nf1,m1
-  double precision, intent(in)  :: h1(nf1,m1,3)
-  double precision, intent(in)  :: xq1(m1)
-  double precision, intent(in)  :: xj1(m1)
-  integer,          intent(in)  :: nf2,m2
-  double precision, intent(in)  :: h2(nf2,m2,3)
-  double precision, intent(in)  :: xq2(m2)
-  double precision, intent(in)  :: xj2(m2)
-  integer,          intent(in)  :: nf3,m3
-  double precision, intent(in)  :: h3(nf3,m3,3)
-  double precision, intent(in)  :: xq3(m3)
-  double precision, intent(in)  :: xj3(m3)
-  ! basis set
-  integer,          intent(in)  :: nn
-  integer,          intent(in)  :: bas(nko,nn)
-  ! print option
-  integer,          intent(in)  :: iprt
-
-  integer :: iko,jko,kko
-  integer :: i1,n1
-  integer :: i2,n2
-  integer :: i3,n3
-  integer :: iu,iv
-
-  double precision :: su
-  double precision :: ax
-  double precision :: xy
-  double precision :: y
-  double precision :: xq(nko)
-  double precision :: xyz(nko)
-  double precision :: abc(nn),abd(nn)
- 
-  do iko=1,nko
-    do i1=1,m1
-      xq(1)=xq1(i1)*ylam(1)
-      do i2=1,m2
-        xq(2)=xq2(i2)*ylam(2)
-        do i3=1,m3
-          ! Integration point and weight
-          xq(3)=xq3(i3)*ylam(3)
-          ax=xj1(i1)*xj2(i2)*xj3(i3)
-          ! coordinate transformation
-          do jko=1,nko
-            su=0.d0
-            do kko=1,nko
-              su=su+qcoord(jko,kko)*xq(kko)
-            enddo
-            xyz(jko)=su
-          enddo
-          select case (iko)
-            case (1)
-              xy=xyz(1)*xyz(2)  
-            case (2)
-              xy=xyz(1)*xyz(3)  
-            case (3)
-              xy=xyz(2)*xyz(3)  
-          end select
-          ! set up bra/kets
-          do iu=1,nn
-            n1=bas(1,iu)
-            n2=bas(2,iu)
-            n3=bas(3,iu)
-            abc(iu)=h1(n1,i1,1)*h2(n2,i2,1)*h3(n3,i3,1)
-            abd(iu)=abc(iu)*ax
-          enddo
-          ! outer product update of q-operator
-          do iu=1,nn
-            y=abc(iu)*xy
-            do iv=1,iu
-              xyop(iv,iu,iko)=xyop(iv,iu,iko)+y*abd(iv)
-              xyop(iu,iv,iko)=xyop(iv,iu,iko)
-            enddo
-          enddo
-        enddo
-      enddo
-    enddo
-  enddo
-  if(iprt.gt.0) then
-    write(6,'(/1x,"X*Y-OPERATOR MATRIX"/)')
-    do iko=1,nko
-      write(6,'(1x,"Pair       ",I1,/1x)') iko
-      do iu=1,nn
-        do iv=1,nn
-          write(6,'(F8.2)',advance='NO') xyop(iv,iu,iko)
-        enddo
-        write(6,*)
-      enddo
-      write(6,*)
-    enddo
-  endif
-  return
-
-end subroutine
-
-subroutine eval_q_expect(nko,nbas,wfu)
-
-  implicit none
-
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
@@ -1231,73 +211,80 @@ subroutine eval_q_expect(nko,nbas,wfu)
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD
   integer :: ibas,jbas
 
-  do iko=1,nko
-!   write(6,'(1x,"IKO:",I4)') iko
-!   write(6,'(1x,"WFU:",10F10.6)') wfu
-!   do ibas=1,nbas
-!     write(6,'(1x," OP:",20F6.2)') (qop(ibas,jbas,iko),jbas=1,nbas)
-!   enddo
-    call dgemv('N',nbas,nbas,1.d0,qop(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-!   write(6,'(1x,"TMP:",10F10.6)') tmp
-    qexp(iko)=ddot(nbas,wfu,1,tmp,1)
-!   su=0.d0
-!   do ibas=1,nbas
-!     su=su+wfu(ibas)*tmp(ibas)
-!     write(6,'(1x,I4,3F10.6)') ibas,wfu(ibas),tmp(ibas),su
-!   enddo
-!   write(6,'(1x,"<Q>:",F10.6)') qexp(iko)
+  
+  do iD=1,nD
+!   write(6,'(/1x,"Wavefunction")') 
+!   call vector_print(nbas,min(20,nbas),wfu,1.d0)
+!   write(6,'(/1x,"Coordinate  ",I1)') iD
+!   call matrix_print(nbas,min(20,nbas),qop(1,1,iD),1.d0)
+    call dgemv('N',nbas,nbas,1.d0,qop(1,1,iD),nbas,wfu,1,0.d0,tmp,1)
+!   write(6,'(/1x,"Halftransformed")') 
+!   call vector_print(nbas,min(20,nbas),tmp,1.d0)
+    qexp(iD)=ddot(nbas,wfu,1,tmp,1)
+!   write(6,'(/1x,"Done:",F20.10)') qexp(iD)
   enddo
 
 end subroutine
 
-subroutine eval_q2_expect(nko,nbas,wfu)
+subroutine eval_q2_expect(nD,nbas,wfu)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD
 
-  do iko=1,nko
-    call dgemv('N',nbas,nbas,1.d0,q2op(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-    q2exp(iko)=ddot(nbas,wfu,1,tmp,1)
+  do iD=1,nD
+    call dgemv('N',nbas,nbas,1.d0,q2op(1,1,iD),nbas,wfu,1,0.d0,tmp,1)
+    q2exp(iD)=ddot(nbas,wfu,1,tmp,1)
   enddo
 
 end subroutine
 
-subroutine eval_qq_expect(nko,nbas,wfu)
+subroutine eval_qq_expect(nD,nbas,wfu)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD,jD
+  integer :: ij
 
-  do iko=1,nko
-    call dgemv('N',nbas,nbas,1.d0,qqop(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-    qqexp(iko)=ddot(nbas,wfu,1,tmp,1)
+  ij=0
+  do iD=1,nD-1
+    do jD=iD+1,nD
+      ij=ij+1
+      call dgemv('N',nbas,nbas,1.d0,qqop(1,1,ij),nbas,wfu,1,0.d0,tmp,1)
+      qqexp(ij)=ddot(nbas,wfu,1,tmp,1)
+    enddo
   enddo
 
 end subroutine
 
-subroutine eval_x_expect(nko,nbas,wfu)
+subroutine eval_x_expect(nD,nbas,wfu)
 
+  use mod_exp_dat
+  
   implicit none
 
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
@@ -1305,175 +292,265 @@ subroutine eval_x_expect(nko,nbas,wfu)
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD
   integer :: ibas,jbas
 
-  do iko=1,nko
-!   write(6,'(1x,"IKO:",I4)') iko
-!   write(6,'(1x,"WFU:",10F10.6)') wfu
-!   do ibas=1,nbas
-!     write(6,'(1x," OP:",20F6.2)') (xop(ibas,jbas,iko),jbas=1,nbas)
-!   enddo
-    call dgemv('N',nbas,nbas,1.d0,xop(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-!   write(6,'(1x,"TMP:",10F10.6)') tmp
-    xexp(iko)=ddot(nbas,wfu,1,tmp,1)
-!   do ibas=1,nbas
-!     su=su+wfu(ibas)*tmp(ibas)
-!     write(6,'(1x,I4,3F10.6)') ibas,wfu(ibas),tmp(ibas),su
-!   enddo
-!   write(6,'(1x,"<X>:",F10.6)') xexp(iko)
+  do iD=1,nD
+    call dgemv('N',nbas,nbas,1.d0,xop(1,1,iD),nbas,wfu,1,0.d0,tmp,1)
+    xexp(iD)=ddot(nbas,wfu,1,tmp,1)
   enddo
 
 end subroutine
 
-subroutine eval_x2_expect(nko,nbas,wfu)
+subroutine eval_x2_expect(nD,nbas,wfu)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD
 
-  do iko=1,nko
-    call dgemv('N',nbas,nbas,1.d0,x2op(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-    x2exp(iko)=ddot(nbas,wfu,1,tmp,1)
+  do iD=1,nD
+    call dgemv('N',nbas,nbas,1.d0,x2op(1,1,iD),nbas,wfu,1,0.d0,tmp,1)
+    x2exp(iD)=ddot(nbas,wfu,1,tmp,1)
   enddo
 
 end subroutine
 
-subroutine eval_xy_expect(nko,nbas,wfu)
+subroutine eval_xy_expect(nD,nbas,wfu)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in) :: nko
+  integer,          intent(in) :: nD
   integer,          intent(in) :: nbas
   double precision, intent(in) :: wfu(nbas)
 
   double precision :: ddot
   double precision :: tmp(nbas)
 
-  integer :: iko
+  integer :: iD,jD
+  integer :: ij
 
-  do iko=1,nko
-    call dgemv('N',nbas,nbas,1.d0,xyop(1,1,iko),nbas,wfu,1,0.d0,tmp,1)
-    xyexp(iko)=ddot(nbas,wfu,1,tmp,1)
-  enddo
-
-end subroutine
-
-subroutine build_q_var(nko,var)
-
-  implicit none
-
-  integer,          intent(in)  :: nko
-  double precision, intent(out) :: var(nko)
-
-  integer :: iko,jko
-
-  do iko=1,nko
-    var(iko)=q2exp(iko)-qexp(iko)*qexp(iko)
-  enddo
-
-end subroutine
-
-subroutine build_q_cov(nko,var,cov)
-
-  implicit none
-
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: var(nko)
-  double precision, intent(out) :: cov(nko,nko)
-
-  integer :: iko,jko,kko,lko
-
-  kko=0
-  lko=0
-  cov=0.d0
-  do iko=1,nko
-    do jko=1,nko
-      if(iko-jko.lt.0) then
-        kko=kko+1
-        cov(iko,jko)=qqexp(kko)-qexp(iko)*qexp(jko)
-      else if(iko-jko.gt.0) then
-        lko=lko+1
-        cov(iko,jko)=qqexp(lko)-qexp(iko)*qexp(jko)
-      endif
-      cov(jko,iko)=cov(iko,jko)
+  ij=0
+  do iD=1,nD-1
+    do jD=iD+1,nD
+      ij=ij+1
+      call dgemv('N',nbas,nbas,1.d0,xyop(1,1,ij),nbas,wfu,1,0.d0,tmp,1)
+      xyexp(ij)=ddot(nbas,wfu,1,tmp,1)
     enddo
   enddo
 
 end subroutine
 
-subroutine build_x_var(nko,var)
+subroutine eval_expect_dvr(nD,ngi,ng,wfu)
+
+  use mod_eig_dat,  only: grid_map
+  use mod_grid_dat, only: xmin,dx,dtau
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in)  :: nko
-  double precision, intent(out) :: var(nko)
+  integer,          intent(in) :: nD,ng
+  integer,          intent(in) :: ngi(nD)
+  double precision, intent(in) :: wfu(ng)
 
-  integer :: iko
+  logical :: done
+
+  integer :: iD,jD
+  integer :: ij
+  integer :: ig(3)
+  integer :: idx
+
+  double precision :: x,y,xy
+  double precision :: den
+
+  xexp=0.d0
+  x2exp=0.d0
+  xyexp=0.d0
+  ig=1
+  done=.false.
+  do while(.not.done)
+    idx=grid_map(ig(1),ig(2),ig(3))
+    den = wfu(idx)*wfu(idx)
+    ij=0
+    do iD=1,nD
+      x=xmin(iD)+(ig(iD)-1)*dx(iD)
+      xexp(iD) = xexp(iD) + x*den*dtau
+      x2exp(iD) = x2exp(iD) + x*x*den*dtau
+      if(nD.lt.3) cycle
+      do jD=iD+1,nD
+        ij=ij+1
+        y=xmin(jD)+(ig(jD)-1)*dx(jD)
+        xy=x*y
+        xyexp(ij) = xyexp(ij) + xy*den*dtau 
+      enddo
+    enddo
+    call iterate_grid(nD,ig,ngi,done)
+  enddo
+
+end subroutine
+
+subroutine build_q_var(nD,var)
+
+  use mod_exp_dat
+
+  implicit none
+
+  integer,          intent(in)  :: nD
+  double precision, intent(out) :: var(nD)
+
+  integer :: iD,jD
 
   var=0.d0
-  do iko=1,nko
-    var(iko)=x2exp(iko)-xexp(iko)*xexp(iko)
+  do iD=1,nD
+    var(iD)=q2exp(iD)-qexp(iD)*qexp(iD)
   enddo
 
 end subroutine
 
-subroutine build_x_cov(nko,var,cov)
+subroutine build_q_cov(nD,var,cov)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: var(nko)
-  double precision, intent(out) :: cov(nko,nko)
+  integer,          intent(in)  :: nD
+  double precision, intent(in)  :: var(nD)
+  double precision, intent(out) :: cov(nD,nD)
 
-  integer :: iko,jko,kko,lko
+  integer :: iD,jD,kD,lD
 
-  kko=0
-  lko=0
+  kD=0
+  lD=0
   cov=0.d0
-  do iko=1,nko
-    do jko=1,nko
-      if(iko-jko.lt.0) then
-        kko=kko+1
-        cov(iko,jko)=xyexp(kko)-xexp(iko)*xexp(jko)
-      else if(iko-jko.gt.0) then
-        lko=lko+1
-        cov(iko,jko)=xyexp(lko)-xexp(iko)*xexp(jko)
+  do iD=1,nD
+    do jD=1,nD
+      if(iD-jD.lt.0) then
+        kD=kD+1
+        cov(iD,jD)=qqexp(kD)-qexp(iD)*qexp(jD)
+      else if(iD-jD.gt.0) then
+        lD=lD+1
+        cov(iD,jD)=qqexp(lD)-qexp(iD)*qexp(jD)
       endif
-      cov(jko,iko)=cov(iko,jko)
+      cov(jD,iD)=cov(iD,jD)
     enddo
   enddo
 
 end subroutine
 
-subroutine build_cor(nko,var,cov,cor)
+subroutine build_x_var(nD,var)
+
+  use mod_exp_dat
 
   implicit none
 
-  integer,          intent(in)  :: nko
-  double precision, intent(in)  :: var(nko)
-  double precision, intent(out) :: cov(nko,nko)
-  double precision, intent(out) :: cor(nko,nko)
+  integer,          intent(in)  :: nD
+  double precision, intent(out) :: var(nD)
 
-  integer :: iko,jko
+  integer :: iD
 
-  do iko=1,nko
-    cov(iko,iko)=var(iko)
+  var=0.d0
+  do iD=1,nD
+    var(iD)=x2exp(iD)-xexp(iD)*xexp(iD)
+  enddo
+
+end subroutine
+
+subroutine build_x_cov(nD,var,cov)
+
+  use mod_exp_dat
+
+  implicit none
+
+  integer,          intent(in)  :: nD
+  double precision, intent(in)  :: var(nD)
+  double precision, intent(out) :: cov(nD,nD)
+
+  integer :: iD,jD,kD,lD
+
+  kD=0
+  lD=0
+  cov=0.d0
+  do iD=1,nD
+    do jD=1,nD
+      if(iD-jD.lt.0) then
+        kD=kD+1
+        cov(iD,jD)=xyexp(kD)-xexp(iD)*xexp(jD)
+      else if(iD-jD.gt.0) then
+        lD=lD+1
+        cov(iD,jD)=xyexp(lD)-xexp(iD)*xexp(jD)
+      endif
+      cov(jD,iD)=cov(iD,jD)
+    enddo
+  enddo
+
+end subroutine
+
+subroutine build_cor(nD,var,cov,cor)
+
+  use mod_exp_dat
+
+  implicit none
+
+  integer,          intent(in)  :: nD
+  double precision, intent(in)  :: var(nD)
+  double precision, intent(out) :: cov(nD,nD)
+  double precision, intent(out) :: cor(nD,nD)
+
+  integer :: iD,jD
+
+  do iD=1,nD
+    cov(iD,iD)=var(iD)
   enddo
   cor=0.d0
-  do iko=1,nko
-    do jko=1,nko
-      cor(iko,jko)=cov(iko,jko)/sqrt(var(iko)*var(jko))
+  do iD=1,nD
+    do jD=1,nD
+      cor(iD,jD)=cov(iD,jD)/sqrt(var(iD)*var(jD))
     enddo
   enddo
 
 end subroutine
 
-end module
+subroutine print_expect(clab,nD,mD,expect)
+
+  implicit none
+
+  character(len=*), intent(in) :: clab
+  integer,          intent(in) :: nD,mD
+  double precision, intent(in) :: expect(nD*mD)
+
+  integer :: i,ilen
+  integer :: iD,jD,ij
+
+  ilen=len(clab)
+  write(6,'(1x)',advance='NO')
+  do i=ilen+1,6
+    write(6,'(1x)',advance='NO')
+  enddo
+  write(6,'(A,":")',advance='NO') clab
+  ij=0
+  do iD=1,mD
+    do jD=1,nD
+      ij=ij+1
+      write(6,'(F10.6)',advance='NO') expect(ij)
+    enddo
+    write(6,*)
+    if(iD.lt.mD) then
+      write(6,'(1x)',advance='NO') 
+      do i=1,max(7,ilen+1)
+        write(6,'(1x)',advance='NO')
+      enddo
+    endif
+  enddo
+  return
+
+end subroutine

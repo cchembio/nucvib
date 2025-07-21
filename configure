@@ -1,0 +1,111 @@
+#!/bin/sh
+
+echo "Configuring NucVib build..."
+
+# --- Parse command-line args ---
+for arg in "$@"; do
+  case "$arg" in
+    --prefix=*)
+      PREFIX="${arg#*=}"
+      ;;
+  esac
+done
+
+PREFIX=${PREFIX:-$(pwd)}
+
+# --- Optional reset ---
+if [ "$1" = "--fresh" ]; then
+  echo "Forcing fresh configuration."
+  rm -f config.cache
+  shift
+fi
+
+# --- Load from cache if available ---
+if [ -f config.cache ]; then
+  echo "Loading cached config from config.cache"
+  . ./config.cache
+fi
+
+# --- Detect FC ---
+if [ -z "${FC:-}" ]; then
+  echo "Detecting Fortran compiler..."
+  for try_fc in ifort gfortran flang nvfortran pgfortran; do
+    echo "program test\nend" > conftest.f90
+    if command -v $try_fc >/dev/null 2>&1 && $try_fc -o conftest conftest.f90 >/dev/null 2>&1; then
+      FC=$try_fc
+      echo "Selected Fortran compiler: $FC"
+      break
+    fi
+  done
+  rm -f conftest.f90 conftest
+fi
+
+if [ -z "${FC:-}" ]; then
+  echo "Error: No working Fortran compiler found in PATH." >&2
+  exit 1
+fi
+
+# --- Set FCFLAGS ---
+if [ -z "${FCFLAGS:-}" ]; then
+  case "$FC" in
+    ifort) FCFLAGS="-O2" ;;
+    gfortran) FCFLAGS="-O2 -fopenmp" ;;
+    flang) FCFLAGS="-O2" ;;
+    nvfortran|pgfortran) FCFLAGS="-O2 -mp" ;;
+    *) FCFLAGS="-O2" ;;
+  esac
+  echo "Default FCFLAGS: $FCFLAGS"
+fi
+
+# --- Detect LAPACK/BLAS ---
+if [ -z "${LIBS:-}" ]; then
+  echo "Probing for LAPACK/BLAS linkage..."
+  echo "      program test\n      double precision a(2,2), b(2)\n      integer ipiv(2), info\n      call dgesv(2,1,a,2,ipiv,b,2,info)\n      end" > conftest.f90
+  for libs_try in "-qmkl" "-mkl" "-lopenblas" "-llapack -lblas"; do
+    if $FC $FCFLAGS -o conftest conftest.f90 $libs_try >/dev/null 2>&1; then
+      LIBS="$libs_try"
+      echo "Using LIBS: $LIBS"
+      break
+    fi
+  done
+  rm -f conftest.f90 conftest
+fi
+
+if [ -z "${LIBS:-}" ]; then
+  echo "Error: No working LAPACK/BLAS library found (dgesv linkage test failed)." >&2
+  echo "Please specify LIBS manually (e.g., LIBS=\"-llapack -lblas\" or LIBS=\"-qmkl\")." >&2
+  exit 1
+fi
+
+# --- Detect GITREF only if not cached ---
+if [ -z "${GITREF:-}" ]; then
+  GITREF=$(git describe --abbrev=40 --always 2>/dev/null || echo "unknown")
+fi
+
+# --- Save config ---
+echo "Caching configuration to config.cache"
+cat > config.cache <<EOF
+FC="$FC"
+FCFLAGS="$FCFLAGS"
+LIBS="$LIBS"
+GITREF="$GITREF"
+PREFIX="$PREFIX"
+EOF
+
+# --- Generate Makefile ---
+echo "Generating Makefile..."
+sed -e "s|@FC@|$FC|g" \
+    -e "s|@FCFLAGS@|$FCFLAGS|g" \
+    -e "s|@LIBS@|$LIBS|g" \
+    -e "s|@GITREF@|$GITREF|g" \
+    -e "s|@PREFIX@|$PREFIX|g" \
+    Makefile.in > Makefile
+
+# --- Generate bin/nucvib wrapper with hardcoded prefix ---
+mkdir -p bin
+sed -e "s|@PREFIX@|$PREFIX|g" bin/nucvib.in > bin/nucvib
+chmod +x bin/nucvib
+
+chmod +x Makefile
+echo "Done. You can now run: make"
+

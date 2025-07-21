@@ -6,7 +6,7 @@ double precision function potfu(nk,xyz,nc,cv,ip) result(v)
   integer, intent(in) :: ip(nc,nk)
 
   double precision, intent(in) :: xyz(nk)
-  double precision, intent(in) :: cv(nk)
+  double precision, intent(in) :: cv(nc)
 
   integer :: ik,ic
 

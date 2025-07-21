@@ -6,11 +6,13 @@ module mod_holes
 
 contains
 
-subroutine check4holes(nko,nc,cv,ip)
+subroutine check4holes(nko,na,ne,nc,cv,ip)
 
   implicit none
 
-  integer, intent(in) :: nko,nc
+  integer, intent(in) :: nko
+  integer, intent(in) :: na,ne
+  integer, intent(in) :: nc
   double precision, intent(in) :: cv(nc)
   integer, intent(in) :: ip(nc,nko)
   
@@ -34,9 +36,9 @@ subroutine check4holes(nko,nc,cv,ip)
   enddo
   write(6,*) vref
   !
-  icnt=0
+  icnt=nko-1
   comb=0
-  do nD=1,nko
+  do nD=na,ne
     jcnt=0
     nmr=nko-nD
     i = 1
@@ -60,7 +62,7 @@ subroutine check4holes(nko,nc,cv,ip)
         case(3)
           call chk4holes_3D(comb(1),comb(2),comb(3),1.d0,nko,nc,cv,ip,vref,1)
       end select
-      if(any(comb.lt.0)) write(6,'(1x,A)') "HOLE IN PES DETECTED!!!"
+      if(nD.eq.ne.and.any(comb.lt.0)) write(6,'(1x,A)') "HOLE IN PES DETECTED!!!"
       comb=abs(comb)
       ! END WORK WITH COMB
       i=nD

@@ -97,4 +97,170 @@ subroutine invert(N,A)
 
 END SUBROUTINE
 
+integer function nCk(n,k)
+! a simple n-choose-k combination calculater
+
+  implicit none
+
+  integer :: n,k
+
+  integer :: i,imax,imin
+
+  nCk=0
+  if ( (n.le.0 ) .or. (k.le.0) ) then
+     nCk = 0
+  else
+     if ( n < k ) then
+        nCk = 0
+     else if ( n == k ) then
+        nCk = 1
+     else
+        imax = max(k,n-k)
+        imin = min(k,n-k)
+        nCk = 1
+        do i = imax+1, n
+           nCk = nCk * i
+        end do
+        do i = 2, imin
+           nCk = nCk / i
+        end do
+     end if
+  end if
+  return
+
+end function nCk
+
+subroutine phase_convention(nj,ni,A)
+
+  implicit none
+
+  integer,          intent(in)    :: ni,nj
+  double precision, intent(inout) :: A(nj,ni)
+
+  integer :: i,jmax
+
+  do i=1,ni
+    jmax=maxloc(abs(A(:,i)),1)
+    if(A(jmax,i).lt.0.d0) call dscal(nj,-1.d0,A(1,i),1)
+  enddo
+
+end subroutine
+
+subroutine matrix_print(n,m,a,f)
+
+  implicit none
+
+  integer,          intent(in) :: n,m
+  double precision, intent(in) :: a(n,n)
+  double precision, intent(in) :: f
+  
+  integer :: i,ii,j 
+
+  ii=0
+  do
+    write(6,'(/1x,8x)',advance='NO') 
+    do i=ii+1,min(ii+m,n)
+      write(6,'(I6,2x)',advance='NO') i
+    enddo
+    write(6,*)
+    do j=1,n
+      write(6,'(1x,I6,2x)',advance='NO') j
+      do i=ii+1,min(ii+m,n)
+        write(6,'(F8.2)',advance='NO') a(j,i)*f
+      enddo
+      write(6,*)
+    enddo
+    ii=ii+m
+    if(ii.ge.n) exit
+  enddo
+
+end subroutine
+
+subroutine vector_print(n,m,a,f)
+
+  implicit none
+
+  integer,          intent(in) :: n,m
+  double precision, intent(in) :: a(n)
+  double precision, intent(in) :: f
+  
+  integer :: i,ii
+
+  ii=0
+  do
+    write(6,'(/1x,8x)',advance='NO') 
+    do i=ii+1,min(ii+m,n)
+      write(6,'(I6,2x)',advance='NO') i
+    enddo
+    write(6,*)
+    write(6,'(1x,6x,2x)',advance='NO')  
+    do i=ii+1,min(ii+m,n)
+      write(6,'(F8.2)',advance='NO') a(i)*f
+    enddo
+    write(6,*)
+    ii=ii+m
+    if(ii.ge.n) exit
+  enddo
+
+end subroutine
+
+subroutine fcheck(cfile)
+
+  implicit none
+
+  character(len=*), intent(in)  :: cfile
+
+  integer :: istat
+
+  open(unit=11,file=trim(cfile),status='OLD',iostat=istat)
+  if(istat.ne.0) then
+    write(6,'(1x,"!!!ERROR!!! Opening list based potential file: ",A)') trim(cfile)
+    call nvibterminate(99)
+  endif   
+  close(unit=11)
+
+end subroutine
+
+subroutine fcount(cfile,nlin)
+
+  implicit none
+
+  character(len=*), intent(in)  :: cfile
+  integer,          intent(out) :: nlin
+
+  character(len=100) :: ciobuf
+  integer :: istat
+
+  open(unit=11,file=trim(cfile),status='OLD',iostat=istat)
+  nlin=0
+  do 
+    read(11,'(A100)',iostat=istat) ciobuf
+    if(istat.ne.0) exit
+    nlin=nlin+1
+  enddo
+  close(unit=11)
+  return
+
+end subroutine
+
+subroutine transpose_sqmat(n,A)
+
+  implicit none
+
+  integer,          intent(in)    :: n
+  double precision, intent(inout) :: A(n,n)  
+
+  integer :: i,j
+  double precision, allocatable :: tmp
+
+  do i=1,n-1
+    do j=i+1,n
+      tmp = A(j,i)
+      A(j,i) = A(i,j)
+      A(i,j) = tmp
+    enddo
+  enddo
+
+end subroutine
+
 end module
