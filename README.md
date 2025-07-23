@@ -1,5 +1,4 @@
 # NucVib
-# NucVib
 
 **NucVib** is a modular Fortran-based program suite for generating vibrational wavefunctions and densities of single quantum particles in user-defined potentials. It supports sampling, potential fitting, and solving the vibrational Schrödinger equation using efficient numerical methods.
 
