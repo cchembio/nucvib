@@ -224,6 +224,6 @@ program NucFit
   call nmode_eval_pot_nD(nko,np,koord,en,ef,sig_all,0)
   call sampling_eval_train_test_sig(np,en,ef,w,sig_train,sig_test,0)
   call fit_print_final_results(nko,np,ncnd,coeffnD,ipotnD,koord,en,ef,w,sig_all,sig_train,sig_test,facte,info)
-  call check4holes(nko,1,nord,ncnd,coeffnd,ipotnd)
+! call check4holes(nko,1,nord,ncnd,coeffnd,ipotnd)
 
 end program

@@ -60,16 +60,16 @@ fi
 
 case "$FC" in
   ifort)
-    DEBUGFLAGS="-g -traceback -check all"
+    DEBUGFLAGS="-g -O0 -traceback -check all"
     ;;
   gfortran)
-    DEBUGFLAGS="-g -fcheck=all -Wall -fbacktrace"
+    DEBUGFLAGS="-g -O0 -fcheck=all -Wall -fbacktrace"
     ;;
   nvfortran|pgfortran)
-    DEBUGFLAGS="-g -Mbounds -Mchkptr"
+    DEBUGFLAGS="-g -O0 -Mbounds -Mchkptr"
     ;;
   flang)
-    DEBUGFLAGS="-g -Wall"
+    DEBUGFLAGS="-g -O0 -Wall"
     ;;
   *)
     DEBUGFLAGS="-g"

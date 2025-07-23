@@ -76,7 +76,8 @@ Each header is followed by one or more lines containing the actual values. Input
 #### Input File Reference
 
 ##### `*** TITEL`
-- Sets a title for the calculation
+- Input: [string]
+- Sets a title for the calculation.
 - No required structure; a single descriptive line is typical
 
 ##### `*** FIT`
@@ -84,43 +85,77 @@ Controls the settings for `nucfit.x` to convert a potential on a grid into an an
 
 Sections:
 - `** POTENTIAL`
-  - `* POTDATA` - external file with V(q) on a grid
-  - `* COUPLING` - set the highest order of the nD terms (max 3)
-- `** SCALING` - scaling factors per mode
-- `** REFERENCE` - new reference values for the coordinates
-- `** CUTOFF` - energy cutoff for 1D (float)
-- `** SYMMETRY` - indicators for symmetry along the 1D potentials (0=asym, 1=symmetric)
-- `** PRINT` - set the print level (usually 1 is enough)
+  - `* POTDATA` Input: [string]
+     - external file with V(q) on a grid [string]
+  - `* COUPLING` Input: [int]
+     - set the highest order of the nD terms (max 3)
+- `** SCALING` Input: [float] Format: [space separated]
+  - scaling factors for each coordinate
+  - nucfit works internally with coordinates in Bohr and SCALING has to be set accordingly when coordinates are provided with a different unit.
+- `** REFERENCE` Input: [float] Format: [space separated] 
+  - per default the expansion point of the potential is the zero coordinate vector
+  - this can be modified with reference to expand the potential about an arbitrary point
+  - shift is applied before scaling (therefore the same unit as the input data has to be used)
+- `** CUTOFF` Input: [float] Unit: [cm-1]
+  - energy cutoff for 1D potentials (if not set an automatic procedure will be employed)
+- `** SYMMETRY` Input: [int] Format: [space separated] 
+  - indicators for symmetry along the 1D potentials (0=asym, 1=symmetric)
+- `** PRINT` Input: [int]
+  - set the print level (usually 1 is enough)
 
 ##### `*** VIB`
 Controls the settings for `nucvib.x` including the vibrational Hamiltonian, the solver and the density print out.
 
 Sections:
-- `** MASS` - mass of the quantum particle
+- `** MASS` Input: [float] Unit: [amu]
+  - mass of the quantum particle
 - `** POTENTIAL`
-  - `* POTTYPE` - `POLY` or `GRID`
-- `** SOLVER` - `FBR` or `DVR`
-- `** VIBSTATE` - number of vibrational states to calculate (integer)
-- `** DIAG` - diagonalizer (`DSYEV`, `DSYEVD`, `DSYEVR`, `DSYEVX`)
+  - `* POTTYPE` Input: [string]
+    - set the type of potential to either `POLY` or `GRID`
+  - `* FILE` Input: [string]
+    - file name that holds the potential
+    - in case nucfit has been run before, this is optional
+- `** SOLVER` Input: [string]
+  - set the solver for the vibrational problem to `FBR` or `DVR`
+- `** VIBSTATE` Input: [int]
+  - number of vibrational states to calculate
+- `** DIAG` Input: [string]
+  - set diagonalizer that is used (`DSYEV`, `DSYEVD`, `DSYEVR`, `DSYEVX`)
+  - optional with a default to `DSYEVX`
 - `** BASIS`
-  - `* NFU` - highest harmonic oscillator quantum numbers per each dimension
-  - `* MPU` - number of Gauss-Hermite integration points per each dimension
+  - `* NFU` Input: [int] Format: [space separated]
+    - highest harmonic oscillator quantum numbers for each dimension
+  - `* MPU` Input: [int] Format: [space separated]
+    - number of Gauss-Hermite integration points for each dimension
   - `* AUTOBASIS`
-    - `TARGET` - target state to converge in 1D calculations (1=ground state, 2=fundamental, 3=1. overtone, etc.)
-    - `CONV` - Sets a 10^-CONV cm-1 convergence threshold 
+    - `TARGET` Input: [int]
+      - target state to converge in 1D calculations (1=ground state, 2=fundamental, 3=1. overtone, etc.)
+    - `CONV` Input: [int]
+      - Sets a 10^-CONV cm-1 convergence threshold 
 - `** DVRGRID`
-  - `* GRID` - min/max values of the 1D grid (one line per dimension)
-  - `* STRIDE` - number of steps for each coordinate (integer)
+  - `* GRID` Input: [float] Unit: [Bohr] Format: [one line per dimension, space separated]
+    - min/max values of the 1D DVR grids 
+  - `* STRIDE` Input: [int] Format: [space separated]
+    - number of steps for each coordinate
   - `* AUTOGIRD`
-    - `TARGET` - target state to converge in 1D calculations (1=ground state, 2=fundamental, 3=1. overtone, etc.)
-    - `CONV` - Sets a 10^-CONV cm-1 convergence threshold 
+    - `TARGET` Input: [int]
+      - target state to converge in 1D calculations (1=ground state, 2=fundamental, 3=1. overtone, etc.)
+    - `CONV` Input: [int]
+      - Sets a 10^-CONV cm-1 convergence threshold 
 - `** DENSITY`
-  - `* STATES` - indexes of states for which to evaluate/analyze the density
-  - `* GEOMETRY` - geometry of the molecule in xyz-formatting (no comment line)
-  - `* GRID` - min/max values of the 1D grid (one line per dimension)
-  - `* STRIDE` - number of steps for each coordinate (integer)
-- `** UNITS` - energy unit (HA: Hartree, CM: cm-1, KC: kcal/mol, KJ: kJ/mol, EV: eV)
-- `** PRINT` - set the print level (usually 1 is enough)
+  - `* STATES` Input: [int] Format: [space separated]
+    - indexes of states for which to evaluate/analyze the density [in
+  - `* GEOMETRY` Unit: [Bohr] Format: [xyz-formatting]
+    - geometry of the molecule
+    - no comment line 
+  - `* GRID` Input: [float] Unit: [Bohr] Format: [space separated]
+    - min/max values of the 1D grid (one line per dimension)
+  - `* STRIDE` Input: [int] Format: [space separated] 
+    - number of steps for each dimension 
+- `** UNITS` Input: [string] 
+  - energy unit for eigenvalue printing (HA: Hartree, CM: cm-1, KC: kcal/mol, KJ: kJ/mol, EV: eV)
+- `** PRINT` Input: [int]
+  - set the print level
 
 Each block or section is optional unless required for the selected step (FIT or VIB). Unsupported or unrecognized headers are ignored silently.
 
@@ -134,13 +169,15 @@ The `nucvib` wrapper supports:
 
 | Option               | Description |
 |----------------------|-------------|
-| `-t`, `--tmpdir DIR` | Use `DIR` as temporary working directory |
-| `-c`, `--concat FILE`| Concatenate outputs into `FILE` |
-| `--copy-all`         | Copy back all files from scratch, not just output |
-| `-x`, `--exec DIR`   | Use executables from custom path `DIR` |
-| `-v`, `--verbose`    | Print detailed execution info |
-| `--tag STRING`       | Add user-defined tag to backup metadata |
 | `-h`, `--help`       | Print help message |
+| `-t`, `--tmpdir DIR` | Use `DIR` as temporary working directory |
+| `-x`, `--exec DIR`   | Use executables from custom path `DIR` |
+| `-c`, `--concat FILE`| Concatenate outputs into `FILE` |
+| `--only-fit`         | Only perform the fitting of the potential |
+| `--copy-all`         | Copy back all files from scratch |
+| `--keep-scratch      | Do not delete temporary scratch directory after run |
+| `--tag STRING`       | Add user-defined tag to backup metadata |
+| `-v`, `--verbose`    | Print detailed execution info |
 
 ---
 

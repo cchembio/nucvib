@@ -63,7 +63,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   double precision, intent(in)    :: coord(nko,np)
   double precision, intent(in)    :: en(np)
   double precision, intent(inout) :: w(np)
-  double precision, intent(in)    :: ecut
+  double precision, intent(inout) :: ecut
 
   integer :: iko,jko
   integer :: ip,jp,ip0
@@ -73,15 +73,17 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   integer :: ijk,abc
   integer :: istat
   integer :: newsym(nko)
+  integer :: jcut
   
   double precision :: V0
   double precision :: su
   double precision :: xmax,xmin
   double precision :: Vi,Vij,Vijk
+  double precision :: V_xmin,V_xmax
 
   ! setup
   write(6,'(/1x,"SETTING UP N-MODE EXPANSION"/)')
-  write(6,'(1x,"- Indexing",/1x,"NOTE: N1D INCLUDE ORIGIN FOR EACH COORDINATE",/7x,"DUE TO TECHNICAL REASONS." )') 
+! write(6,'(1x,"- Indexing",/1x,"NOTE: N1D INCLUDE ORIGIN FOR EACH COORDINATE",/7x,"DUE TO TECHNICAL REASONS." )') 
   ! check for reference potential V(0)
   V0=0.d0
   do ip=1,np
@@ -95,7 +97,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   enddo
 ! if(abs(V0).lt.1.d-9) write(6,'(/1x,"!!! NOTE !!! NO REFERENCE POTENTIAL FOUND. ASSUMING POTENTIAL", &
 !                              /13x," ALREADY REFERENCED ACCORDINGLY."/)') 
-  write(6,'(/1x,"****** V0: ",F16.10)') V0
+  write(6,'(/1x,"****** V0: ",F16.10/)') V0
   allocate(ind(nko))
   allocate(n1D(nko))
   allocate(min1D(nko))
@@ -119,12 +121,37 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
     enddo
     step(i)=abs(step(i))
   enddo 
-  write(6,'(1x,"*** STEPS: ",3F10.4)') step
   ! setup indexing (use step length and min/max in 1D)
   newsym=sym
+  jcut=icut
   do iko=1,nko
     xmin=9.d9
     xmax=-9.d9
+    ! set ad hoc icut if not user specified this should ensure "balanced" 1D potentials
+    ! We take the lower value of the E(xmin)/E(xmax) and add safety 200 cm-1 (symmetry, numerics, ...)
+    if(icut.eq.0) then
+      do ip=1,np
+        su=0.d0
+        do jko=1,nko
+          if(jko.eq.iko) cycle
+          su=su+abs(coord(jko,ip))
+        enddo
+        if(su.gt.1.d-6) cycle
+        if(coord(iko,ip).gt.xmax) then
+          xmax=coord(iko,ip)
+          V_xmax=en(ip)-V0
+        endif
+        if(coord(iko,ip).lt.xmin) then
+          xmin=coord(iko,ip)
+          V_xmin=en(ip)-V0
+        endif
+      enddo
+      jcut=1
+      ecut=min(V_xmin,V_xmax)+0.000911
+      xmin=9.d9
+      xmax=-9.d9
+      write(6,'(1x,"MODE ",I1," CUTOFF SET TO [CM-1]:",F10.2)') iko, ecut*219474.63
+    endif
     do ip=1,np
       su=0.d0
       do jko=1,nko
@@ -132,7 +159,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
         su=su+abs(coord(jko,ip))
       enddo
       if(su.gt.1.d-6) cycle
-      if(icut.eq.1.and.en(ip)-V0.gt.ecut) cycle
+      if(jcut.eq.1.and.en(ip)-V0.gt.ecut) cycle
       if(coord(iko,ip).gt.xmax) then
         xmax=coord(iko,ip)
         ipmax=ip
@@ -162,6 +189,8 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
     endif
 !   write(6,'(I4,2x,2F10.4,2i5)') i,xmin,xmax,n1D(iko),min1D(iko)
   enddo
+  if(icut.eq.0) write(6,*)
+  write(6,'(1x,"*** STEPS: ",3F10.4)') step
   write(6,'(1x,"*** MIN1D: ",3(3x,I3,4x))') abs(MIN1D)
   write(6,'(1x,"***** N1D: ",3(3x,I3,4x))') N1D-1
   ip=count((sym-newsym).ne.0)

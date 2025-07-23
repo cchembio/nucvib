@@ -10,6 +10,8 @@ SRCDIR = $(PREFIX)/src/
 PROGS = nucinp.x nucvib.x nucfit.x
 GITREF = @GITREF@
 
+SUBI =  $(SRCDIR)datareader.f90  
+
 SUBF =  $(SRCDIR)version.f90 \
         $(SRCDIR)tools.f90 \
         $(SRCDIR)nvibterminate.f90 \
@@ -56,23 +58,24 @@ SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)expectation.f90 \
         $(SRCDIR)density.f90
 
-OBJ1 = $(SUBF:.f90=.o)
-OBJ2 = $(SUBV:.f90=.o)
+OBJ1 = $(SUBI:.f90=.o)
+OBJ2 = $(SUBF:.f90=.o)
+OBJ3 = $(SUBV:.f90=.o)
 
 .PHONY: all clean install uninstall debug versionfile
 
 all: versionfile $(PROGS)
 
 clean:
-	@for f in $(PROGS); do rm -f $(INST)/$${f}; done
-	rm -f ${SRCDIR}/*.o ${SRCDIR}/*.mod
+	@for f in $(PROGS); do rm -f $(INST)$${f}; done
+	rm -f ${SRCDIR}*.o ${SRCDIR}*.mod
 
 install: all
 	mkdir -p $(PREFIX)/bin
-	cp $(INST)/nucinp.x $(PREFIX)/bin/
-	cp $(INST)/nucfit.x $(PREFIX)/bin/
-	cp $(INST)/nucvib.x $(PREFIX)/bin/
-	cp bin/nucvib $(PREFIX)/bin/
+	cp $(INST)nucinp.x $(PREFIX)/bin/.
+	cp $(INST)nucfit.x $(PREFIX)/bin/.
+	cp $(INST)nucvib.x $(PREFIX)/bin/.
+	cp bin/nucvib $(PREFIX)/bin/.
 
 uninstall:
 	@echo "Uninstalling NucVib from $(PREFIX)/bin"
@@ -81,7 +84,7 @@ uninstall:
 	@rm -f $(PREFIX)/bin/nucvib.x
 	@rm -f $(PREFIX)/bin/nucvib
 	@echo "Cleaning object and module files from $(SRCDIR)"
-	@rm -f ${SRCDIR}/*.o ${SRCDIR}/*.mod
+	@rm -f ${SRCDIR}*.o ${SRCDIR}*.mod
 
 debug:
 	$(MAKE) clean
@@ -90,14 +93,14 @@ debug:
 versionfile:
 	@sed -e "s/XXXXXX/$(GITREF)/" $(SRCDIR)version.h > $(SRCDIR)version.f90
 
-nucinp.x: ${SRCDIR}nucinp.o
-	$(FC) $(FFLAG) -o ${INST}nucinp.x ${SRCDIR}nucinp.o
+nucinp.x: ${OBJ1} ${SRCDIR}nucinp.o
+	$(FC) $(FFLAG) -o ${INST}nucinp.x ${SRCDIR}nucinp.o ${OBJ1}
 
-nucfit.x: ${OBJ1} ${SRCDIR}nucfit.o
-	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o ${OBJ1} ${LIBS}
+nucfit.x: ${OBJ2} ${SRCDIR}nucfit.o
+	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o ${OBJ2} ${LIBS}
 
-nucvib.x: ${OBJ2} ${SRCDIR}nucvib.o
-	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o ${OBJ2} ${LIBS}
+nucvib.x: ${OBJ3} ${SRCDIR}nucvib.o
+	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o ${OBJ3} ${LIBS}
 
 %.o : %.f*
 	$(FC) $(FFLAG) -c -module ${SRCDIR} -o $@ $<

@@ -14,15 +14,13 @@ program NucInp
   integer :: istat
   integer :: istep
   
-  
   ! variables that will be used by both FIT and VIB
   integer :: titlen
   character(len=:), allocatable :: ctitel
   integer :: inofit
-  double precision :: dnd
   integer :: nD
-  double precision :: dnc
-  integer :: nc
+  integer :: inc,nc
+  integer :: iprint
   ! FIT Block specific data
   integer :: np
   double precision, allocatable :: v(:),coord(:,:)
@@ -32,10 +30,10 @@ program NucInp
   double precision, allocatable :: scal(:)
   double precision :: ecut
   integer :: isym 
-  double precision, allocatable :: sym(:)
-  double precision :: dprint
+  integer, allocatable :: sym(:)
   ! VIB Block specific data
-  character(len=:), allocatable :: cmass
+  double precision :: mass
+  character(len=20) :: cmass
   integer :: ipot_type
   character(len=:), allocatable :: csolver
   integer :: isolver
@@ -66,16 +64,14 @@ program NucInp
   call find_line('*** TITEL',iloc_block,istat)
   call set_titel(istat)
   inofit=1
+  iloc_block=-iloc_block
+  call reset_head(iloc_block)
+  call find_line('*** FIT',iloc_block,istat)
+  if(istat.eq.0) inofit=0
   select case(cstep)
     case("1")
-      iloc_block=-iloc_block
-      call reset_head(iloc_block)
-      call find_line('*** FIT',iloc_block,istat)
-      if(istat.eq.0) then
-        inofit=0
-        call read_block_fit()
-        call build_fit_input()
-      endif
+      call read_block_fit()
+      call build_fit_input()
     case("2") ! generate NucVib input
       iloc_block=-iloc_block
       call reset_head(iloc_block)
@@ -98,7 +94,7 @@ contains
     iscal=0
     ecut=0.0d0
     isym=0
-    dprint=0.d0
+    iprint=0.d0
     autobas_target=0
     autobas_conv=0
     autogrd_target=0
@@ -202,21 +198,6 @@ contains
     enddo
 
   end subroutine 
-  
-  subroutine read_data(n,dat)
-
-    implicit none
-
-    integer, intent(in) :: n
-    double precision, allocatable, intent(inout) :: dat(:)
-    
-    integer :: i
-  
-    if(allocated(dat)) deallocate(dat) 
-    allocate(dat(n))
-    read(iunit,*) (dat(i),i=1,n)
-    
-  end subroutine
 
   subroutine chk_required_block(ichk,cblock)
   
@@ -314,6 +295,76 @@ contains
     ierr=0
 
   end subroutine
+  
+  subroutine read_int_data(cname,n,idat)
+
+    implicit none
+
+    character(len=*), intent(in) :: cname
+    integer, intent(in) :: n
+    integer, allocatable, intent(inout) :: idat(:)
+    
+    integer :: i
+  
+    if(allocated(idat)) deallocate(idat) 
+    allocate(idat(n))
+    read(iunit,*,iostat=istat) (idat(i),i=1,n)
+    if(istat.ne.0) then
+      write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
+      write(0,*) "              Integer input required!"
+      CALL EXIT(1)
+    endif
+
+  end subroutine
+  
+  subroutine read_int_val(cname,ival)
+
+    implicit none
+
+    character(len=*), intent(in) :: cname
+    integer, intent(inout) :: ival
+  
+    read(iunit,*,iostat=istat) ival
+    if(istat.ne.0) then
+      write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
+      write(0,*) "              Integer input required!"
+    endif
+
+  end subroutine
+  
+  subroutine read_dp_data(cname,n,ddat)
+
+    implicit none
+
+    character(len=*), intent(in) :: cname
+    integer, intent(in) :: n
+    double precision, allocatable, intent(inout) :: ddat(:)
+    
+    integer :: i
+  
+    if(allocated(ddat)) deallocate(ddat) 
+    allocate(ddat(n))
+    read(iunit,*,iostat=istat) (ddat(i),i=1,n)
+    if(istat.ne.0) then
+      write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
+      write(0,*) "              Float input required!"
+    endif
+  end subroutine
+  
+  subroutine read_dp_val(cname,dval)
+
+    implicit none
+
+    character(len=*), intent(in) :: cname
+    double precision, intent(inout) :: dval
+  
+    read(iunit,*,iostat=istat) dval
+    if(istat.ne.0) then
+      write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
+      write(0,*) "              Float input required!"
+    endif
+
+  end subroutine
 
   subroutine read_block_fit()
 
@@ -332,7 +383,7 @@ contains
     call find_line('** REFERENCE',iloc_section,istat)
     if(istat.eq.0) then
       iref=1
-      call read_data(nD,ref)
+      call read_dp_data('REFERENCE',nD,ref)
     end if
     !
     call reset_head(iloc_block)
@@ -340,25 +391,25 @@ contains
     call find_line('** SCALING',iloc_section,istat)
     if(istat.eq.0) then
       iscal=1
-      call read_data(nD,scal)
+      call read_dp_data('SCALING',nD,scal)
     end if
     !
     call reset_head(iloc_block)
     iloc_section=iloc_block 
     call find_line('** CUTOFF',iloc_section,istat)
-    if(istat.eq.0) read(iunit,*) ecut
+    if(istat.eq.0)  call read_dp_val('CUTOFF',ecut)
     !
     call reset_head(iloc_block)
     call find_line('** SYMMETRY',iloc_section,istat)
     if(istat.eq.0) then
       isym=1
-      call read_data(nD,sym)
+      call read_int_data('SYMMETRY',nD,sym)
     end if
     !
     call reset_head(iloc_block)
     iloc_section=iloc_block 
     call find_line('** PRINT',iloc_section,istat)
-    if(istat.eq.0) read(iunit,*) dprint
+    if(istat.eq.0) call read_int_val('PRINT',iprint)
 
   end subroutine
 
@@ -383,8 +434,8 @@ contains
     call reset_head(ihead_loc)
     call find_line('* COUPLING',iloc_opt,istat)
     if(istat.eq.0) then
-      read(iunit,*) dnc
-      nc=-min(max(abs(nc),nint(dnc)),nD)
+      call read_int_val('COUPLING',inc)
+      nc=-min(min(max(abs(nc),abs(inc)),nD),3)
     endif
 
   end subroutine
@@ -454,9 +505,9 @@ contains
     open(unit=ounit,file='fit.inp',status='REPLACE')
     write(ounit,'(A)') trim(adjustl(ctitel))
     write(ounit,'(7F10.0)') dble(nd),dble(np),dble(nc),dble(iref), &
-                            dble(iscal),ecut,dprint
+                            dble(iscal),ecut,dble(iprint)
     if(isym.eq.1) then
-      write(ounit,'(10F10.0)') (sym(iD),iD=1,nD)
+      write(ounit,'(10F10.0)') (dble(sym(iD)),iD=1,nD)
     else
       do iD=1,nD
         write(ounit,'(F10.0)',advance='NO') 0.d0
@@ -490,6 +541,7 @@ contains
     ! allocate nfu and mpu for potentially FBR as well as the grid def
     if(nD.eq.0) then
       write(0,*) "!!! ERROR !!! Dimensionality not set correctl in VIB."
+      write(0,*) "              Programming error, pleas contact maintainer."
       stop
     endif
     allocate(nfu(nD),mpu(nD))
@@ -498,15 +550,13 @@ contains
     call reset_head(iloc_block)
     iloc_section=iloc_block 
     call find_line('** MASS',iloc_section,istat)
-!   call chk_required_block(istat,'** MASS') ! this is a necessary section
     if(istat.eq.0) then
-      read(iunit,'(A200)') cbuf
-      allocate(character(len=len_trim(cbuf)) :: cmass)
-      cmass=trim(cbuf)
+      call read_dp_val('MASS',mass)
     else
       ! use default mass for Hydrogen atom
-      allocate(character(len=13) :: cmass)
-      cmass='1.00782503207'
+      write(0,'(/1x,A)') "!!! NOTE !!! No particle mass provided."
+      write(0,'(1x,A)') "             Using default value corresponding to Hydrogen atom."
+      mass=1.00782503207d0
     endif
     !
     call reset_head(iloc_block)
@@ -518,12 +568,7 @@ contains
     iloc_section=iloc_block 
     call find_line('** VIBSTATES',iloc_section,istat)
     if(istat.eq.0) then
-      read(iunit,*,iostat=istat) neig
-      if(istat.ne.0) then
-        write(0,*) "!!! ERROR !!! While reading VIBSTATES."
-        write(0,*) "              Integer input required!"
-        stop
-      endif
+      call read_int_val('VIBSTATES',neig)
     else
       write(0,'(/1x,A)') "!!! NOTE !!! No number of vibrational states set."
       write(0,'(1x,A)') "             Using default of 1 (= vibrational ground state only)."
@@ -578,12 +623,12 @@ contains
     call reset_head(iloc_block)
     iloc_section=iloc_block 
     call find_line('** PRINT',iloc_section,istat)
-    if(istat.eq.0) read(iunit,*) dprint
+    if(istat.eq.0) call read_int_val('PRINT',iprint)
 
   end subroutine
 
-subroutine read_vib_section_potential(ihead)
-
+  subroutine read_vib_section_potential(ihead)
+  
     implicit none
 
     integer, intent(in) :: ihead ! in case we need to roll back the input to the
@@ -630,14 +675,11 @@ subroutine read_vib_section_potential(ihead)
     endif
     if(nD.ne.0) return
     !
-    
     call reset_head(ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* DIM',iloc_opt,istat)
     call chk_required_block(istat,'* DIM')
-    if(istat.eq.0) then
-      read(iunit,*) nd
-    endif
+    if(istat.eq.0) call read_int_val('DIM',nD)
 
   end subroutine
 
@@ -810,7 +852,7 @@ subroutine read_vib_section_potential(ihead)
   end subroutine
 
   subroutine read_vib_section_basis(ihead)
-
+    
     implicit none
 
     integer, intent(in) :: ihead ! in case we need to roll back the input to the
@@ -823,24 +865,12 @@ subroutine read_vib_section_potential(ihead)
     call reset_head(ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* NFU',iloc_opt,istat)
-    if(istat.eq.0) then 
-      read(iunit,*,iostat=istat) nfu
-      if(istat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! While reading NFU."
-        stop
-      endif
-    endif
+    if(istat.eq.0) call read_int_data('NFU',nD,nfu)
     ! 
     call reset_head(ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* MPU',iloc_opt,istat)
-    if(istat.eq.0) then 
-      read(iunit,*,iostat=istat) mpu
-      if(istat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! While reading MPU."
-        stop
-      endif
-    endif
+    if(istat.eq.0) call read_int_data('MPU',nD,mpu) 
     !
     call reset_head(ihead_loc)
     iloc_opt=ihead_loc
@@ -848,21 +878,21 @@ subroutine read_vib_section_potential(ihead)
     if(istat.eq.0) then
       iloc_var=iloc_opt
       call find_line('TARGET',iloc_var,istat)
-      if(istat.eq.0) read(iunit,*,iostat=jstat) autobas_target
-      if(jstat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! While reading TARGET in AUTOBASIS."
-        stop
-      endif
+      if(istat.eq.0) call read_int_val('TARGET',autobas_target)
       call reset_head(iloc_opt)
-      call find_line('CONV',iloc_var,istat)
-      if(istat.eq.0) read(iunit,*,iostat=jstat) autobas_conv
-      if(jstat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! while reading CONV in AUTOBASIS."
-        stop
-      endif
+      call find_line('CONV',iloc_var,jstat)
+      if(jstat.eq.0) call read_int_val('CONV',autobas_conv)
       ! fallback to default for unset parameters
-      if(autobas_target.eq.0) autobas_target=3
-      if(autobas_conv.eq.0.and.istat.ne.0) autobas_conv=1
+      if(autobas_conv.eq.0.and.jstat.ne.0) then
+        autobas_conv=1
+        write(0,'(/1x,A)') "!!! NOTE !!! No CONV for AUTOBAS set."
+        write(0,'(1x,A)') "             Using default of 1."
+      endif
+      if(autobas_target.le.0) then
+        autobas_target=3
+        write(0,'(/1x,A)') "!!! NOTE !!! No TARGET for AUTOBAS set."
+        write(0,'(1x,A)') "             Using default of 3 for 1. overtone."
+      endif
       nfu=0
       mpu=0
     endif
@@ -870,7 +900,7 @@ subroutine read_vib_section_potential(ihead)
   end subroutine
 
   subroutine read_vib_section_grid(ihead)
-
+    
     implicit none
 
     integer, intent(in) :: ihead ! in case we need to roll back the input to the
@@ -888,7 +918,7 @@ subroutine read_vib_section_potential(ihead)
       do iD=1,nD
         read(iunit,*,iostat=istat) grid(:,iD)
         if(istat.ne.0) then
-          write(0,'(1x,A,I3)') "!!! ERROR !!! while reading GRID spacing for DVRGRID. Coordinate: ",iD
+          write(0,'(1x,A,I3)') "!!! ERROR !!! While reading GRID spacing for DVRGRID. Coordinate: ",iD
           stop
         endif
         swp=min(grid(1,iD),grid(2,iD))
@@ -903,7 +933,13 @@ subroutine read_vib_section_potential(ihead)
     if(istat.eq.0) then 
       read(iunit,*,iostat=istat) ng(:)
       if(istat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! while reading NSTEPS for DVR grid."
+        write(0,*) "!!! ERROR !!! While reading NSTEPS for DVR grid."
+        write(0,*) "              Integer input required!"
+        stop
+      endif
+      if(any(ng.le.0)) then
+        write(0,*) "!!! ERROR !!! While reading NSTEPS for DVR grid."
+        write(0,*) "              Zero detected for NSTEPS!"
         stop
       endif
     endif
@@ -914,21 +950,21 @@ subroutine read_vib_section_potential(ihead)
     if(istat.eq.0) then
       iloc_var=iloc_opt
       call find_line('TARGET',iloc_var,istat)
-      if(istat.eq.0) read(iunit,*,iostat=istat) autogrd_target
-      if(istat.ne.0) then
-        write(0,*) "!!! ERROR !!! While reading TARGET in AUTOGRID."
-        stop
-      endif
+      if(istat.eq.0) call read_int_val('TARGET',autogrd_target)
       call reset_head(iloc_opt)
       call find_line('CONV',iloc_var,istat)
-      if(istat.eq.0) read(iunit,*,iostat=jstat) autogrd_conv
-      if(jstat.ne.0) then
-        write(0,*) "!!! ERROR !!! While reading CONV in AUTOGRID."
-        stop
-      endif
+      if(istat.eq.0) call read_int_val('CONV',autogrd_conv)
       ! fallback to default for unset parameters
-      if(autogrd_target.eq.0) autogrd_target=3
-      if(autogrd_conv.eq.0.and.istat.ne.0) autogrd_conv=1
+      if(autogrd_conv.eq.0.and.jstat.ne.0) then
+        autogrd_conv=1
+        write(0,'(/1x,A)') "!!! NOTE !!! No CONV for AUTOGRID set."
+        write(0,'(1x,A)') "             Using default of 1."
+      endif
+      if(autogrd_target.le.0) then
+        autogrd_target=3
+        write(0,'(/1x,A)') "!!! NOTE !!! No TARGET for AUTOGRID set."
+        write(0,'(1x,A)') "             Using default of 3 for 1. overtone."
+      endif
       grid=0.0d0
       ng=0
     endif
@@ -936,7 +972,7 @@ subroutine read_vib_section_potential(ihead)
   end subroutine
 
   subroutine read_vib_section_dens(ihead)
-
+  
     implicit none
 
     integer, intent(in) :: ihead ! in case we need to roll back the input to the
@@ -955,19 +991,20 @@ subroutine read_vib_section_potential(ihead)
     if(istat.eq.0) then
       read(iunit,'(A200)') cbuf
       call count_datavals(cbuf,ndens,istat) 
+      ndens=ndens+1 ! we count whitespace so need to add 1 
       if(istat.ne.0) then
         write(0,*) "!!! ERROR !!! While reading STATES."
         write(0,*) "              Could not determine number of states."
         stop
       endif
       if(ndens.gt.neig) ndens = neig
-      allocate(states(ndens))
-      read(cbuf,*) states
+      backspace(iunit)
+      call read_int_data('STATES',ndens,states)
       do iD=1,ndens
         if(states(iD).gt.neig) states(iD)=0
       enddo
     else ! Default is just ground state
-      write(0,'(/1x,A)') "!!! NOTE !!! No states for density requested."
+      write(0,'(/1x,A)') "!!! NOTE !!! No STATES for density requested."
       write(0,'(1x,A)') "             Using default of vibrational ground state."
       ndens=1
       allocate(states(ndens))
@@ -1029,11 +1066,11 @@ subroutine read_vib_section_potential(ihead)
     ! 
     call reset_head(ihead_loc)
     iloc_opt=ihead_loc
-    call find_line('* NSTEPS',iloc_opt,istat)
+    call find_line('* STRIDE',iloc_opt,istat)
     if(istat.eq.0) then 
       read(iunit,*,iostat=istat) ng_dens(:)
       if(istat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! While reading NSTEPS for DENSITY grid."
+        write(0,'(1x,A)') "!!! ERROR !!! While reading STRIDE for DENSITY grid."
         write(0,'(1x,A)') "              Integer value expected."
         stop
       endif
@@ -1085,9 +1122,10 @@ subroutine read_vib_section_potential(ihead)
     dat(4) = dble(neig)+0.1d0*dble(idiag)
     dat(5) = dble(ndens)
     dat(6) = dble(iener)
-    dat(7) = dprint
+    dat(7) = dble(iprint)
     write(ounit,'(7F10.1)') dat
-    write(ounit,'(A)') cmass
+    write(cmass,'(F20.15)') mass
+    write(ounit,'(A)') trim(adjustl(cmass))
     ! solver specific line/section
     select case(isolver)
       case(1) !FBR
