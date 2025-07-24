@@ -121,6 +121,11 @@ Sections:
 - `** DIAG` Input: [string]
   - set diagonalizer that is used (`DSYEV`, `DSYEVD`, `DSYEVR`, `DSYEVX`)
   - optional with a default to `DSYEVX`
+- `** CONSTRAINT` Input: [float] Unit: [Bohr]
+  - requests a constrained calculation
+  - the algorithm forces the expectation value to coincide with the constraint
+  - currently only supports the vibrational ground state
+  - currently only implemented for `FBR` solver
 - `** BASIS`
   - `* NFU` Input: [int] Format: [space separated]
     - highest harmonic oscillator quantum numbers for each dimension
