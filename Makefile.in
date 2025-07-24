@@ -10,8 +10,6 @@ SRCDIR = $(PREFIX)/src/
 PROGS = nucinp.x nucvib.x nucfit.x
 GITREF = @GITREF@
 
-SUBI =  $(SRCDIR)datareader.f90  
-
 SUBF =  $(SRCDIR)version.f90 \
         $(SRCDIR)tools.f90 \
         $(SRCDIR)nvibterminate.f90 \
