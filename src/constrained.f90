@@ -193,6 +193,7 @@ contains
     do iD = 1, nD
       write(6,'(f12.6)',advance='NO') r0(iD)
     enddo
+    write(6,*) 
 
   end subroutine 
 

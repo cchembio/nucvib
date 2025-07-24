@@ -1,0 +1,257 @@
+#!/bin/bash -l
+
+set -euo pipefail
+
+UUID=$(uuidgen)
+
+# Defaults
+ROOTDIR=`pwd`
+TDIR="${SCRATCH:-${TMPDIR:-/tmp}}"
+CONCAT_OUTPUT=""
+BACKUP=true
+INPUT_FILE=""
+COPY_ALL=false
+VERBOSE=false
+USER_TAG=""
+KEEP_SCRATCH=false
+NUCVIB_PREFIX="/home/bschroeder/NucVib"
+EXECDIR="$NUCVIB_PREFIX/bin"
+
+print_help() {
+  echo "This script wraps the NucVib program suite for vibrational analysis."
+  echo "It manages scratch usage, backs up existing files, and collects outputs automatically."
+  echo ""
+  echo "Usage: $0 [OPTIONS] <inputfile>"
+  echo ""
+  echo "Options:"
+  echo "  -h, --help                Show this help message and exit"
+  echo "  -t, --tmpdir DIR          Use specified temporary working directory"
+  echo "  -c, --concat-output FILE  Concatenate fit.out and vib.out into this file"
+  echo "  -x, --exec-dir DIR        Use specified directory for NucVib executables"
+  echo "      --no-backup           Do not back up existing output files"
+  echo "      --copy-all            Copy all files from scratch dir, not just .out/.dat"
+  echo "      --keep-scratch        Do not delete temporary scratch directory after run"
+  echo "  -v, --verbose             Enable verbose logging"
+  echo "      --tag STRING          User-defined metadata tag (one per run)"
+  echo ""
+  exit 0
+}
+
+log() {
+  if [[ "$VERBOSE" == true ]]; then
+    echo "[LOG] $*"
+  fi
+}
+
+cleanup() {
+  if [[ -n "${RUNDIR:-}" && -d "$RUNDIR" ]]; then
+    echo "Writing runinfo.txt before cleanup"
+    {
+      echo "Run UUID: $UUID"
+      echo "Run timestamp: $(date)"
+      echo "Run hostname: $(hostname)"
+      echo "User: ${USER_REAL:-unknown}"
+      echo "Input file: ${INPUT_FILE:-unknown}"
+      echo "Scratch directory: $RUNDIR"
+      echo "NucVib executable path: $EXECDIR"
+      if [[ -n "${INPUT_FILE:-}" && -f "$INPUT_FILE" ]]; then
+        echo -n "Input file SHA256: "
+        sha256sum "$INPUT_FILE" | awk '{print $1}'
+      fi
+      if [[ -n "${CONCAT_OUTPUT:-}" ]]; then
+        echo "Concatenated output: $CONCAT_OUTPUT"
+      fi
+      if [[ -n "${USER_TAG:-}" ]]; then
+        echo "User tag: $USER_TAG"
+      fi
+      echo ""
+      echo "=== Environment Snapshot ==="
+      echo "Current working dir: $(pwd)"
+      echo "Loaded modules:"
+      command -v module &>/dev/null && module list 2>&1 || echo "  (module command not available)"
+      echo ""
+      echo "Selected environment variables:"
+      env | grep -E '^(OMP|SLURM|CUDA|MKL|LD_LIBRARY_PATH|PATH)=' || true
+      echo ""
+      echo "ulimit -a:"
+      ulimit -a
+    } > "$RUNDIR/runinfo.txt"
+
+    if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" ]]; then
+      cp "$RUNDIR/runinfo.txt" "$BACKUP_DIR/"
+    else
+      cp "$RUNDIR/runinfo.txt" "$ROOTDIR/"
+    fi
+
+    if [[ "$KEEP_SCRATCH" == false ]]; then
+      echo "Cleaning up scratch directory: $RUNDIR"
+      rm -rf "$RUNDIR"
+    else
+      echo "Preserving scratch directory: $RUNDIR"
+    fi
+  fi
+}
+
+trap cleanup EXIT INT TERM
+
+# Parse CLI
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) print_help ;;
+    -t|--tmpdir) TDIR="$2"; shift 2 ;;
+    -t*)        TDIR="${1:2}"; shift ;;
+    --tmpdir=*) TDIR="${1#*=}"; shift ;;
+    
+    -c|--concat-output) CONCAT_OUTPUT="$2"; shift 2 ;;
+    -c*)        CONCAT_OUTPUT="${1:2}"; shift ;;
+    --concat-output=*) CONCAT_OUTPUT="${1#*=}"; shift ;;
+    
+    -x|--exec-dir) EXECDIR="$2"; shift 2 ;;
+    -x*)        EXECDIR="${1:2}"; shift ;;
+    --exec-dir=*) EXECDIR="${1#*=}"; shift ;;
+
+    --tag)
+      if [[ -n "${USER_TAG:-}" ]]; then
+        echo "Error: Only one --tag allowed."; exit 1
+      fi
+      USER_TAG="$2"; shift 2 ;;
+    --tag=*)
+      if [[ -n "${USER_TAG:-}" ]]; then
+        echo "Error: Only one --tag allowed."; exit 1
+      fi
+      USER_TAG="${1#*=}"; shift ;;
+
+    --no-backup) BACKUP=false; shift ;;
+    --copy-all)  COPY_ALL=true; shift ;;
+    --keep-scratch) KEEP_SCRATCH=true; shift ;;
+    -v|--verbose) VERBOSE=true; shift ;;
+
+    -*)
+      echo "Unknown option: $1"; exit 1 ;;
+    *)
+      if [[ -z "$INPUT_FILE" ]]; then
+        INPUT_FILE="$1"; shift
+      else
+        echo "Unexpected argument: $1"; exit 1
+      fi
+      ;;
+  esac
+done
+
+# Validate input
+if [[ -z "$INPUT_FILE" ]]; then
+  echo "Error: No input file specified."
+  exit 1
+fi
+if [[ ! -f "$INPUT_FILE" ]]; then
+  echo "Error: Input file '$INPUT_FILE' not found."
+  exit 1
+fi
+
+# Validate executables
+for prog in nucinp.x nucfit.x nucvib.x; do
+  if [[ ! -x "$EXECDIR/$prog" ]]; then
+    echo "Error: Required executable $prog not found in $EXECDIR"
+    exit 1
+  fi
+done
+
+# Setup run directory
+USER_REAL="${USER:-$(whoami)}"
+RUNID="nucvib_$(date +%Y%m%d_%H%M%S)_$$"
+RUNDIR="$TDIR/$USER_REAL/$RUNID"
+mkdir -p "$RUNDIR"
+INPUT_BASENAME=$(basename "$INPUT_FILE")
+cp "$INPUT_FILE" "$RUNDIR/."
+
+log "Using scratch dir: $RUNDIR"
+log "Using input file: $INPUT_FILE"
+cat $INPUT_FILE
+
+if command -v pushd >/dev/null 2>&1; then
+  log "Switching to scratch directory using pushd"
+  pushd "$RUNDIR" > /dev/null
+else
+  log "Switching to scratch directory using cd"
+  cd "$RUNDIR"
+fi
+
+log "Step 1: Running nucinp.x in mode 1"
+"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 1
+log "Current files: `ls -ltr`"
+
+FIT_INPUT="fit.inp"
+FIT_OUT="fit.out"
+if [[ -f "$FIT_INPUT" ]]; then
+  log "Step 2: Running nucfit.x"
+  "$EXECDIR/nucfit.x" < "$FIT_INPUT" > "$FIT_OUT"
+else
+  log "Step 2: Skipped (no $FIT_INPUT found)"
+fi
+
+log "Step 3: Running nucinp.x in mode 2"
+"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2
+log "Current files: `ls -ltr`"
+
+VIB_INPUT="vib.inp"
+VIB_OUT="vib.out"
+log "Step 4: Running nucvib.x"
+"$EXECDIR/nucvib.x" < "$VIB_INPUT" > "$VIB_OUT"
+
+if [[ -n "$CONCAT_OUTPUT" ]]; then
+  CONCAT_TMP="$(basename "$CONCAT_OUTPUT")"
+  log "Concatenating fit.out and vib.out into $CONCAT_TMP"
+  [[ -f "fit.out" ]] && cat fit.out > "$CONCAT_TMP" || true
+  [[ -f "vib.out" ]] && cat vib.out >> "$CONCAT_TMP" || true
+fi
+
+if command -v pushd >/dev/null 2>&1; then
+  log "Switching back to base directory using popd"
+  popd > /dev/null
+else
+  log "Switching back to base directory using cd"
+  cd "$ROOTDIR"
+fi
+
+BACKUP_DIR=""
+if [[ "$BACKUP" == true ]]; then
+  i=1
+  while [[ -d "out_$i" ]]; do ((i++)); done
+  BACKUP_DIR="out_$i"
+  mkdir "$BACKUP_DIR"
+  log "Backing up existing files to $BACKUP_DIR"
+  cp "$INPUT_FILE" "$BACKUP_DIR/"
+fi
+
+log "Copying results back to working directory..."
+
+for FILE in "$RUNDIR"/*; do
+  BASENAME=$(basename "$FILE")
+  if [[ -n "$CONCAT_OUTPUT" && "$BASENAME" == "$(basename "$CONCAT_OUTPUT")" ]]; then
+    continue
+  fi
+  if [[ "$BACKUP" == true && -f "$BASENAME" ]]; then
+    mv "$BASENAME" "$BACKUP_DIR/"
+    log "Moved existing $BASENAME to $BACKUP_DIR/"
+  fi
+  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" =~ \.dat$ ]]; then
+    cp "$RUNDIR/$BASENAME" .
+    log "Copied back: $BASENAME"
+  fi
+done
+
+if [[ -n "$CONCAT_OUTPUT" ]]; then
+  CONCAT_BASENAME=$(basename "$CONCAT_OUTPUT")
+  SRC="$RUNDIR/$CONCAT_BASENAME"
+  if [[ -f "$SRC" ]]; then
+    if [[ "$BACKUP" == true && -f "$CONCAT_OUTPUT" ]]; then
+      mv "$CONCAT_OUTPUT" "$BACKUP_DIR/"
+      log "Moved existing $CONCAT_OUTPUT to $BACKUP_DIR/"
+    fi
+    cp "$SRC" "$CONCAT_OUTPUT"
+    log "Copied back: $CONCAT_OUTPUT"
+  fi
+fi
+
+echo "All done."
+
