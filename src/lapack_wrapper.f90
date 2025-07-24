@@ -1,3 +1,26 @@
+subroutine diagonalize(n,A,neig,e,x,idiag)
+
+  implicit none
+
+  integer, intent(in) :: n,neig,idiag
+  double precision, intent(inout) :: A(n,n)
+  double precision, intent(inout) :: E(neig) 
+  double precision, intent(inout) :: X(n,neig)
+
+  select case(idiag)
+    case(1) 
+      call  lapack_dsyev(n,A,neig,E,X) 
+    case(2)
+      call lapack_dsyevd(n,A,neig,E,X)
+    case(3)
+      call lapack_dsyevr(n,A,neig,E,X)
+    case(4)
+      call lapack_dsyevx(n,A,neig,E,X)
+  end select
+  return
+
+end subroutine
+
 subroutine lapack_dsyev(n,A,m,D,X)
   
   implicit none
@@ -209,4 +232,35 @@ subroutine lapack_dsyevx(n,A,m,D,X)
   return
 
 END SUBROUTINE lapack_dsyevx
+
+subroutine solve_linear(n,A_in,b_in,x)
+! solve a linear system of equations
+!    A*x = b
+
+  implicit none
+
+  ! Arguments
+  integer,          intent(in)  :: n
+  double precision, intent(in)  :: A_in(n,n),b_in(n)
+  double precision, intent(out) :: x(n)
+
+  ! Local variables
+  integer :: info 
+  double precision :: A(n,n),b(n)
+  integer :: ipiv(n)
+
+  A = A_in
+  b = b_in
+
+  call dgesv(n,1,A,n,ipiv,b,n,info)
+
+  if(info /= 0) then
+    write(6,*) "ERROR IN SOLVE_LINEAR dgesv INFO=",info
+    stop
+  endif
+
+  x = b
+
+end subroutine
+
 

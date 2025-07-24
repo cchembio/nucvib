@@ -9,11 +9,14 @@ subroutine setup_density()
 
   double precision :: rconv
 
-  if(ndens.eq.0) return
+  if(ndens.eq.0) then
+    if(iconst.ne.0) call setup_fbr_expectation(nD,ylam,qco,iprt,1)
+    return
+  endif
   select case (imethod)
     case(1) ! FBR based on polynomials (variable grid for density)
       call read_dens_data(nD,ndens,ylam,mass,qco)
-      call setup_fbr_expectation(nD,ylam,qco,iprt)
+      call setup_fbr_expectation(nD,ylam,qco,iprt,0)
     case(2:3) ! Sinc-DVR and FGH have a fixed grid so 
       call read_molecule(rconv)
       call set_cube(nD,ngi,xmin,xmax)

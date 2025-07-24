@@ -56,6 +56,8 @@ program NucInp
   integer :: nat
   character(len=:), allocatable, dimension(:) :: cgeom
   integer,          allocatable :: states(:)
+  integer :: iconst
+  double precision, allocatable :: const(:)
 
   call initialize()
   call get_arg(1,cfile)
@@ -208,7 +210,7 @@ contains
     
     if(ichk.eq.0) return
     write(0,'(1x,A,A)') '!!! ERROR !!! Missing block in the input! BLOCK: ',cblock
-    stop 
+    call exit(1) 
  
   end subroutine
 
@@ -247,11 +249,11 @@ contains
     str = trim(adjustl(line))
     do
       n = index(str,' ')
-      if(n.ne.0) str = adjustl(str(n+1:))
-      if(len_trim(str).eq.0) exit
-      icnt = icnt + 1
+      if(n.eq.0.or.len_trim(str).eq.0) exit 
+      str = adjustl(str(n+1:))
+      if(len_trim(str) > 0) icnt = icnt + 1
     end do
-    if(icnt.eq.0) ierr=1
+    if(icnt.eq.0.and.len_trim(str).eq.0) ierr=1
 
   end subroutine
 
@@ -435,7 +437,7 @@ contains
     call find_line('* COUPLING',iloc_opt,istat)
     if(istat.eq.0) then
       call read_int_val('COUPLING',inc)
-      nc=-min(min(max(abs(nc),abs(inc)),nD),3)
+      nc=-min(min(min(abs(nc),abs(inc)),nD),3)
     endif
 
   end subroutine
@@ -462,7 +464,7 @@ contains
     open(newunit=iun_pot,file=cpotdat,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTDATA: ",cpotdat
-      stop
+      call exit(1)
     endif
     ! We need to check how many dimensions we are dealing with.
     ! We require the potdat file to be formatted as follows:
@@ -471,7 +473,7 @@ contains
     call count_datavals(cbuf,nD,istat)
     if(istat.ne.0) then
       print *,"!!! ERROR !!! While reading POTDATA."
-      stop
+      call exit(1)
     endif
     nc=-min(nD,3) ! by default either full coupling (nD<=3) or at max 3D terms are assumed
     ! determine the number of lines in file 
@@ -542,7 +544,7 @@ contains
     if(nD.eq.0) then
       write(0,*) "!!! ERROR !!! Dimensionality not set correctl in VIB."
       write(0,*) "              Programming error, pleas contact maintainer."
-      stop
+      call exit(1)
     endif
     allocate(nfu(nD),mpu(nD))
     allocate(grid(2,nD),ng(nD))
@@ -573,6 +575,22 @@ contains
       write(0,'(/1x,A)') "!!! NOTE !!! No number of vibrational states set."
       write(0,'(1x,A)') "             Using default of 1 (= vibrational ground state only)."
       neig=1
+    endif
+    !
+    call reset_head(iloc_block)
+    iloc_section=iloc_block 
+    call find_line('** CONSTRAINT',iloc_section,istat)
+    if(istat.eq.0.and.isolver.eq.1) then
+      iconst=1
+      call read_dp_data('CONSTRAINT',nD,const)
+      if(neig.gt.1) then
+        write(0,'(/1x,A)') "!!! NOTE !!! CONSTRAINT calculation only possible for vibrational ground state."
+        write(0,'(/1x,A)') "             Reset VIBSTATES to 1."
+        neig=1
+      endif
+    else if(istat.eq.0) then
+      write(0,'(/1x,A)') "!!! NOTE !!! CONSTRAINT calculation only possible with FBR solver."
+      call exit(1)
     endif
     !
     call reset_head(iloc_block)
@@ -653,7 +671,7 @@ contains
           ipot_type=4
         case default
           write(0,'(1x,A,A)')'!!! ERROR !!! Unrecognized potential type requested! INPUT: ',ctype
-          stop
+          call exit(1)
       end select
     endif
     ! check if a block POTFILE exists and if it does, read the potential
@@ -710,7 +728,7 @@ contains
     open(newunit=iun_pot,file=cpot,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTFILE: ",cpot
-      stop
+      call exit(1)
     endif
     ! We need to check how many dimensions we are dealing with.
     ! We require the potfile to be formatted as follows:
@@ -727,7 +745,7 @@ contains
     call count_datavals(cbuf,nD,istat) 
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading POTFILE."
-      stop
+      call exit(1)
     endif
     if(ipot_type.ne.1) return ! only for polynomials we need to read further here
     ! determine the number of lines in file 
@@ -770,7 +788,7 @@ contains
           isolver=2
         case default
           write(0,'(1x,A,A)') '!!! ERROR !!! Unrecognized solver requested! INPUT: ',csolver
-          stop
+          call exit(1)
       end select
       ! consolidate
       if(isolver.eq.1.and.ipot_type.eq.2) &
@@ -811,7 +829,7 @@ contains
           idiag=4
         case default
           write(0,'(1x,A,A)') '!!! ERROR !!! Unrecognized diagonalizer requested! INPUT: ',cdiag
-          stop
+          call exit(1)
       end select
     else
       idiag=4 ! use DSYEVX per default
@@ -843,7 +861,7 @@ contains
           iener=4
         case default
           write(0,'(1x,A,A)') '!!! ERROR !!! Unrecognized energy unit requested! INPUT: ',cunit
-          stop
+          call exit(1)
       end select
     else
       iener=1 ! use CM-1 per default
@@ -919,7 +937,7 @@ contains
         read(iunit,*,iostat=istat) grid(:,iD)
         if(istat.ne.0) then
           write(0,'(1x,A,I3)') "!!! ERROR !!! While reading GRID spacing for DVRGRID. Coordinate: ",iD
-          stop
+          call exit(1)
         endif
         swp=min(grid(1,iD),grid(2,iD))
         grid(2,iD)=max(grid(1,iD),grid(2,iD))
@@ -935,12 +953,12 @@ contains
       if(istat.ne.0) then
         write(0,*) "!!! ERROR !!! While reading NSTEPS for DVR grid."
         write(0,*) "              Integer input required!"
-        stop
+        call exit(1)
       endif
       if(any(ng.le.0)) then
         write(0,*) "!!! ERROR !!! While reading NSTEPS for DVR grid."
         write(0,*) "              Zero detected for NSTEPS!"
-        stop
+        call exit(1)
       endif
     endif
     !
@@ -995,7 +1013,7 @@ contains
       if(istat.ne.0) then
         write(0,*) "!!! ERROR !!! While reading STATES."
         write(0,*) "              Could not determine number of states."
-        stop
+        call exit(1)
       endif
       if(ndens.gt.neig) ndens = neig
       backspace(iunit)
@@ -1019,7 +1037,7 @@ contains
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading reading number of atoms for GEOMETRY."
       write(0,*) "              Integer input required."
-      stop
+      call exit(1)
     endif
     ! determine longest line in geometry 
     len_geom=0
@@ -1047,7 +1065,7 @@ contains
         read(iunit,*,iostat=istat) grid_dens(:,iD)
         if(istat.ne.0) then
           write(0,'(1x,A,I3)') "!!! ERROR !!! While reading GRID spacing for DENSITY. Coordinate: ",iD
-          stop
+          call exit(1)
         endif
         ! ensure that 1 < 2 in the array
         swp=min(grid_dens(1,iD),grid_dens(2,iD))
@@ -1072,7 +1090,7 @@ contains
       if(istat.ne.0) then
         write(0,'(1x,A)') "!!! ERROR !!! While reading STRIDE for DENSITY grid."
         write(0,'(1x,A)') "              Integer value expected."
-        stop
+        call exit(1)
       endif
     else
       write(0,'(/1x,A)') "!!! NOTE !!! No step count for density grid provided."
@@ -1087,7 +1105,7 @@ contains
       read(iunit,*,iostat=istat) dir_dens(:)
       if(istat.ne.0) then
         write(0,'(1x,A)') "!!! ERROR !!! While reading DIRECTION for DENSITY grid."
-        stop
+        call exit(1)
       endif
     else
       dir_dens=1.0d0
@@ -1099,7 +1117,7 @@ contains
 
     implicit none
 
-    double precision :: dat(7)
+    double precision :: dat(8)
     integer :: iat,iD,ic,iP
 
     open(unit=ounit,file='vib.inp',status='REPLACE')
@@ -1122,10 +1140,18 @@ contains
     dat(4) = dble(neig)+0.1d0*dble(idiag)
     dat(5) = dble(ndens)
     dat(6) = dble(iener)
-    dat(7) = dble(iprint)
-    write(ounit,'(7F10.1)') dat
+    dat(7) = dble(iconst)
+    dat(8) = dble(iprint)
+    write(ounit,'(8F10.1)') dat
     write(cmass,'(F20.15)') mass
     write(ounit,'(A)') trim(adjustl(cmass))
+    ! Constrained
+    if(iconst.eq.1) then
+      do iD = 1, nD
+        write(ounit,'(F10.5)',advance='NO') const(iD)
+      enddo
+      write(ounit,*)
+    endif
     ! solver specific line/section
     select case(isolver)
       case(1) !FBR

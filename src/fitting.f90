@@ -414,7 +414,11 @@ subroutine fit_print_final_results(nko,np,nc,cv,ipot,coord,e,ef,w,sig_all,sig_tr
     write(6,'(3F10.6)',advance='NO') (coord(iko,ip),iko=1,nko)
     write(6,'(3f16.10,F12.4,F10.2,1x,A)',advance='NO') e(ip),ef(ip),(e(ip)-ef(ip)),(e(ip)-ef(ip))*escale
     if(abs(e(ip)).gt.1.d-9) then
-      write(6,'(F7.2)',advance='NO') (e(ip)-ef(ip))/e(ip)*100.d0
+      if(((e(ip)-ef(ip))/e(ip)*100.d0).lt.1.d5) then
+        write(6,'(F7.2)',advance='NO') (e(ip)-ef(ip))/e(ip)*100.d0
+      else
+        write(6,'(4x,"X",2x)',advance='NO')
+      endif
     else
       write(6,'(4x,"-",2x)',advance='NO') 
     endif

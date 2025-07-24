@@ -17,10 +17,11 @@ end subroutine
 
 subroutine setup_fbr(nD,mass,iprt,efakt)
 
-  use mod_vibctrl, only: its,conv,lisotrop
+  use mod_vibctrl, only: its,conv,lisotrop,iconst
   use mod_pot_dat
   use mod_harm_dat
   use mod_fbr_dat
+  use mod_constrained
 
   implicit none
 
@@ -30,6 +31,7 @@ subroutine setup_fbr(nD,mass,iprt,efakt)
   double precision, intent(in) :: efakt
 
   call harmonic(nD,mass,iprt,efakt)
+  if(iconst.eq.1) call convert_constraint(nD,mass,ylam,qco)
   call read_fbr_basis_parameters(nD,maxpot) 
   if(its.ne.0) call autobasis(nD,nc,cv,pot,maxpot,om,ylam, &
                               qco,its,conv,efakt,iprt)

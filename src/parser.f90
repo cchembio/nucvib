@@ -2,9 +2,10 @@ subroutine get_progpars()
 
   use mod_conversion
   use mod_vibctrl
-  use mod_pot_dat, only: nc,Eref
-  use mod_eig_dat, only: neig
-  use mod_den_dat, only: ndens
+  use mod_pot_dat,     only: nc,Eref
+  use mod_eig_dat,     only: neig
+  use mod_constrained, only: R0
+  use mod_den_dat,     only: ndens
  
   implicit none
 
@@ -44,7 +45,8 @@ subroutine get_progpars()
     case(4)
       efakt=factev
   end select
-  iprt=nint(abs(dat(7)))
+  iconst=nint(abs(dat(7)))
+  iprt=nint(abs(dat(8)))
   read(5,*) mass
   xmass=mass
   mfakt=factm
@@ -59,6 +61,10 @@ subroutine get_progpars()
   endif
   xmass=xmass*mfakt
   mass=mass*mfakt
+  if(iconst.eq.1) then
+    allocate(R0(nD))
+    read(5,*) R0
+  endif
   call print_progpars()
   Eref=0.d0
   return
@@ -72,8 +78,11 @@ subroutine print_progpars()
   use mod_pot_dat, only: nc
   use mod_eig_dat, only: neig
   use mod_den_dat, only: ndens
+  use mod_constrained, only: R0
   
   implicit none
+
+  integer :: iD
 
   WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
          "NucVIB ",trim(cver)," (",idat,")", &
@@ -134,6 +143,16 @@ subroutine print_progpars()
     case(4)
       write(6,'(" DSYEVX")') 
   end select
+  WRITE(6,'(1x,"CONSTRAINED:  ")',advance='NO') 
+  if(iconst.eq.1) then
+    WRITE(6,'(" YES    REF:")',advance='NO') 
+    do iD=1,nD
+      write(6,'(F10.5)',advance='NO') R0(iD)
+    enddo
+    write(6,*)
+  else
+    WRITE(6,'("  NO")') 
+  endif
   WRITE(6,'(1x,"  DENSITIES:  ")',advance='NO') 
   if(ndens.ne.0) then
     WRITE(6,'(" YES  NDENS:",I3)') ndens 

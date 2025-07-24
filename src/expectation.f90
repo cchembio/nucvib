@@ -1,4 +1,4 @@
-subroutine setup_fbr_expectation(nD,ylam,qco,iprt)
+subroutine setup_fbr_expectation(nD,ylam,qco,iprt,iopt)
 
   use mod_fbr_dat
 
@@ -8,27 +8,29 @@ subroutine setup_fbr_expectation(nD,ylam,qco,iprt)
   integer, intent(in) :: ylam(nD)
   integer, intent(in) :: qco(nD,nD)
   integer, intent(in) :: iprt
+  integer, intent(in) :: iopt
 
-  call alloc_operators(nD,nbas,iprt)
-  call build_operators_nD(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
-  if(iprt.eq.99) call print_operators(nD,nbas)
+  call alloc_operators(nD,nbas,iprt,iopt)
+  call build_operators_nD(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
+  if(iprt.eq.99.and.iopt.eq.0) call print_operators(nD,nbas)
   return
 
 end subroutine
 
-subroutine alloc_operators(nD,nbas,iprt)
+subroutine alloc_operators(nD,nbas,iprt,iopt)
 
   use mod_memory
   use mod_exp_dat
 
   implicit none
 
-  integer, intent(in) :: nD,nbas,iprt
+  integer, intent(in) :: nD,nbas,iprt,iopt
 
   call malloc(qop,nbas,nbas,nD,"qOP")
   qop=0.d0
   call malloc(qexp,nD,"qexp")
   qexp=0.d0
+  if(iopt.gt.0) return
   call malloc(q2op,nbas,nbas,nD,"q2OP")
   q2op=0.d0
   call malloc(q2exp,nD,"q2exp")
@@ -55,7 +57,7 @@ subroutine alloc_operators(nD,nbas,iprt)
 
 end subroutine
 
-subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
+subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
 
   use mod_exp_dat
   use mod_fbr_dat, only: maxnfu,maxmpu
@@ -71,6 +73,7 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
   double precision, intent(in)  :: XJn(maxmpu,nD)
   integer,          intent(in)  :: nbas
   integer,          intent(in)  :: bas(nbas,nD)
+  integer,          intent(in)  :: iopt
 
   integer :: iD,jD,kD
   integer :: ig(nD)
@@ -93,10 +96,11 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas)
     do iD=1,nD
       ! q-Operator
       call gauss_int_add_op(nbas,q(iD),abc,abd,qop(1,1,iD))
-      ! x-Operator
-      call gauss_int_add_op(nbas,xyz(iD),abc,abd,xop(1,1,iD))
+      if(iopt.gt.0) cycle
       ! q^2-Operator
       call gauss_int_add_op(nbas,q(iD)*q(iD),abc,abd,q2op(1,1,iD))
+      ! x-Operator
+      call gauss_int_add_op(nbas,xyz(iD),abc,abd,xop(1,1,iD))
       ! x^2-Operator
       call gauss_int_add_op(nbas,xyz(iD)*xyz(iD),abc,abd,x2op(1,1,iD))
       if(nD.lt.3) cycle

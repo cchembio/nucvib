@@ -11,6 +11,7 @@ module mod_vibctrl
   integer            :: imethod
   integer            :: idiag
   integer            :: iunit
+  integer            :: iconst
   integer            :: iprt
   integer            :: its,conv
   logical            :: lisotrop

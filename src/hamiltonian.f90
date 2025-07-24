@@ -145,6 +145,7 @@ subroutine diagonalize_hamiltonian()
   use mod_vibctrl
   use mod_ham_dat
   use mod_eig_dat
+  use mod_constrained
 
   implicit none
 
@@ -153,6 +154,11 @@ subroutine diagonalize_hamiltonian()
   write(6,'( 1x,"=========================")') 
   call init_eigval(size(Hmat,1),neig,iprt)
   call diagonalize(size(Hmat,1),Hmat,neig,ev,xk,idiag)
+  if(iconst.eq.1) then
+    call constrained_opt(nD,f)
+    call add_constraint(nD,f,Hmat)
+    call diagonalize(size(Hmat,1),Hmat,neig,ev,xk,idiag)
+  endif
   return
 
 end subroutine
