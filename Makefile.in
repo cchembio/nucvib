@@ -39,6 +39,7 @@ SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)eigdat.f90 \
         $(SRCDIR)expdat.f90 \
         $(SRCDIR)dendat.f90 \
+        $(SRCDIR)constrained.f90 \
         $(SRCDIR)parser.f90 \
         $(SRCDIR)potential.f90 \
         $(SRCDIR)potproc.f90 \
@@ -54,7 +55,6 @@ SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)dvr.f90 \
         $(SRCDIR)hamiltonian.f90 \
         $(SRCDIR)expectation.f90 \
-        $(SRCDIR)constrained.f90 \
         $(SRCDIR)density.f90
 
 OBJ1 = $(SUBI:.f90=.o)
