@@ -158,7 +158,7 @@ subroutine diagonalize_hamiltonian()
     write(6,'(/1x,"--------------------------------")') 
     write(6,'( 1x,"Starting constrained calculation")') 
     write(6,'( 1x,"--------------------------------")') 
-    write(6,'(/1x,"Unconstrained Eigenvalue:",F20.10/)') ev(1)*efakt 
+    write(6,'(/1x,"Unconstrained Eigenvalue:",F20.10)') ev(1)*efakt 
     call constrained_opt(nD,f)
     call add_constraint(nD,f,Hmat)
     call diagonalize(size(Hmat,1),Hmat,neig,ev,xk,idiag)

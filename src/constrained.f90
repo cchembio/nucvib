@@ -84,11 +84,10 @@ contains
     delta=1.0d-4
     max_iter=100
 
-    write(6,'(/1x,a)') '-------------------------------------------------------------------------------------------------------------------------'
-    write(6,'(1x,a,i1,a )') 'Levenberg-Marquardt Constrained Optimization in ',nD,'D'
-    write(6,'(1x,a,a)') 'Iter |   ||f||   |  ||dmu|| |  lambda  |  Step   |      ', &
-                     'mu(1)      mu(2)      mu(3)   |   <q>_1     <q>_2     <q>_3'
-    write(6,'(1x,a)')   '-----------------------------------------------------------------------------------------------------------------------'
+    write(6,'(/1x,a)') '----------------------------------------------------------------------------------------------------------'
+    write(6,'(2x,a,i1,a )') 'Levenberg-Marquardt Constrained Optimization in ',nD,'D'
+    write(6,'(1x,a)')  ' Iter   ||dq||    ||df||    lambda    Step       f(x)      f(y)      f(z)      <q>_x     <q>_y     <q>_z'
+    write(6,'(1x,a)')  '----------------------------------------------------------------------------------------------------------'
   
     allocate(f(nD)) 
     f = 0.d0
@@ -103,8 +102,8 @@ contains
       dq = q - q0
       nrmq = dnrm2(nD,dq,1)
       if(nrmq < 1.d-6) then
-        write(6,'(1x,a)')   '-----------------------------------------------------------------------------------------------------------------------'
-        write(6,'(a,i3,a,f10.3)') 'Converged at iter ', iter, ' with residual = ',nrmq
+        write(6,'(1x,a)')  '----------------------------------------------------------------------------------------------------------'
+        write(6,'(1x,a,i3,a,f12.6/)') 'Converged at iter ', iter, ' with residual = ',nrmq
         exit
       endif
      
@@ -146,15 +145,15 @@ contains
         step = 'reject'
       endif
 
-      write(6,'(i4,2x,f8.4,2x,f8.4,2x,e9.2,2x,a,2x,3f10.4,3x,3f10.4)') &
+      write(6,'(1x,i4,2x,f8.4,2x,f8.4,2x,e9.2,2x,a,2x,3f10.4,3f10.4)') &
         iter, nrmq, nrmdf, lambda, step, f(1), f(2), f(3), &
         q(1), q(2), q(3)
 
     enddo
 
     if(iter.gt.max_iter) then
-      write(6,'(1x,a)')   '-----------------------------------------------------------------------------------------------------------------------'
-      write(6,'(a,i3,a)') 'No convergence after ', iter-1, ' iterations.'
+      write(6,'(1x,a)')  '----------------------------------------------------------------------------------------------------------'
+      write(6,'(1x,a,i3,a/)') 'No convergence after ', iter-1, ' iterations.'
       call exit(0)
     endif
   
@@ -177,7 +176,7 @@ contains
     call convert_lagrange(nD,ylam,qco)
     call vmult(nD,q,ylam,qy)
     call convert_q2xyz(nD,qco,qy,r)
-    write(6,'(/1x,a)',advance='NO') 'Final Lagrange multipliers (fx):       '
+    write(6,'(/1x,a)',advance='NO') 'Final Lagrange multipliers (fx):      '
     do iD = 1, nD
       write(6,'(f12.6)',advance='NO') fx(iD)
     enddo
@@ -194,6 +193,8 @@ contains
       write(6,'(f12.6)',advance='NO') r0(iD)
     enddo
     write(6,*) 
+    call constrained_q_potential(nD,f,ylam,qco)
+
 
   end subroutine 
 
@@ -246,6 +247,74 @@ contains
     do iD = 1, nD
       H = H - f(iD)*qop(:,:,iD)
     enddo
+
+  end subroutine
+    
+  subroutine constrained_q_potential(nD,fq,ylam,qco)
+
+    use mod_vibctrl,    only: efakt
+    use mod_conversion, only: facte
+    
+    implicit none 
+
+    integer,          intent(in) :: nD
+    double precision, intent(in) :: fq(nD)
+    double precision, intent(in) :: ylam(nD)
+    double precision, intent(in) :: qco(nD,nD)
+
+    double precision :: q(nD),xq(nD)
+    double precision :: coord(nD)
+    double precision :: qlim(2,nD)
+    double precision :: qval,qmin,qmax,dq
+    double precision :: V,V0
+
+    integer :: iD,iz
+
+    q = 0.0d0
+    call vmult(nD,q,ylam,xq)
+    call convert_q2xyz(nD,qco,xq,coord)
+    call eval_pot_poly(nD,coord,V0)
+    ! now we do a search until we exceed 10,000 cm-1 along each q_i
+    ! unconstrained
+    dq = 0.2d0
+    do iD = 1, nD
+      do iz = 1, 2  ! -/+ direction 
+        q = 0.0d0
+        do 
+          q(iD) = q(iD) + (-1.0d0)**iz*dq
+          call vmult(nD,q,ylam,xq)
+          call convert_q2xyz(nD,qco,xq,coord)
+          call eval_pot_poly(nD,coord,V)
+          if((V-V0)*facte > 1.d4) exit
+        end do
+        qlim(iz,iD) = q(iD)
+      end do
+      if(minval(qlim(:,iD),1) < qmin) qmin = minval(qlim(:,iD),1)
+      if(maxval(qlim(:,iD),1) > qmax) qmin = maxval(qlim(:,iD),1)
+    end do
+    ! now lets contrast V(q) and Vc(q)
+    qval = qmin - dq
+    do 
+      qval = qval + dq
+      if(qval.gt.qmax) exit
+      write(6,'(1x,F10.1)',advance='NO') qval
+      do iD = 1, nD
+        if(qval.lt.qlim(1,iD) .or. qval.gt.qlim(2,iD)) then
+          write(6,'(2(7x,"-",2x))',advance='NO')
+          cycle
+        endif
+        q = 0.d0
+        q(iD) = qval
+        call vmult(nD,q,ylam,xq)
+        call convert_q2xyz(nD,qco,xq,coord)
+        call eval_pot_poly(nD,coord,V)
+        write(6,'(F10.2)',advance='NO') (V-V0)*efakt
+        V = V - fq(iD)*q(iD)
+        write(6,'(F10.2)',advance='NO') (V-V0)*efakt
+      enddo 
+      write(6,*)
+    end do
+    write(6,*)
 
   end subroutine
  

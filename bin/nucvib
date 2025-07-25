@@ -166,7 +166,7 @@ cp "$INPUT_FILE" "$RUNDIR/."
 
 log "Using scratch dir: $RUNDIR"
 log "Using input file: $INPUT_FILE"
-cat $INPUT_FILE
+log "`cat $INPUT_FILE`"
 
 if command -v pushd >/dev/null 2>&1; then
   log "Switching to scratch directory using pushd"
@@ -231,10 +231,10 @@ for FILE in "$RUNDIR"/*; do
     continue
   fi
   if [[ "$BACKUP" == true && -f "$BASENAME" ]]; then
-    mv "$BASENAME" "$BACKUP_DIR/"
-    log "Moved existing $BASENAME to $BACKUP_DIR/"
+    cp "$BASENAME" "$BACKUP_DIR/"
+    log "Copied existing $BASENAME to $BACKUP_DIR/"
   fi
-  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" =~ \.dat$ ]]; then
+  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" = "nmode.pot" || "$BASENAME" =~ \.cube$ || "$BASENAME" =~ \.wfu$  ]]; then
     cp "$RUNDIR/$BASENAME" .
     log "Copied back: $BASENAME"
   fi
