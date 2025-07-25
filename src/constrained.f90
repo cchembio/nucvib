@@ -193,8 +193,7 @@ contains
       write(6,'(f12.6)',advance='NO') r0(iD)
     enddo
     write(6,*) 
-    call constrained_q_potential(nD,f,ylam,qco)
-
+    call constrained_potential(nD,f,ylam,qco)
 
   end subroutine 
 
@@ -250,7 +249,7 @@ contains
 
   end subroutine
     
-  subroutine constrained_q_potential(nD,fq,ylam,qco)
+  subroutine constrained_potential(nD,fq,ylam,qco)
 
     use mod_vibctrl,    only: efakt
     use mod_conversion, only: facte
@@ -276,7 +275,9 @@ contains
     call eval_pot_poly(nD,coord,V0)
     ! now we do a search until we exceed 10,000 cm-1 along each q_i
     ! unconstrained
-    dq = 0.2d0
+    dq = 0.05d0
+    qmin = 9.d9
+    qmax = 0.d0
     do iD = 1, nD
       do iz = 1, 2  ! -/+ direction 
         q = 0.0d0
@@ -286,18 +287,36 @@ contains
           call convert_q2xyz(nD,qco,xq,coord)
           call eval_pot_poly(nD,coord,V)
           if((V-V0)*facte > 1.d4) exit
-        end do
+        end do 
         qlim(iz,iD) = q(iD)
       end do
       if(minval(qlim(:,iD),1) < qmin) qmin = minval(qlim(:,iD),1)
-      if(maxval(qlim(:,iD),1) > qmax) qmin = maxval(qlim(:,iD),1)
+      if(maxval(qlim(:,iD),1) > qmax) qmax = maxval(qlim(:,iD),1)
     end do
     ! now lets contrast V(q) and Vc(q)
     qval = qmin - dq
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 2*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,'(/2x,a)') 'Comparison of unconstrained and constrained potentials' 
+    write(6,'(1x,10x)',advance='NO')
+    do iD = 1, nD
+      write(6,'("        V(q",I1,")       ")',advance='NO') iD
+    enddo
+    write(6,'(/1x,"       q  ")',advance='NO')
+    do iD = 1, nD
+      write(6,'("  unconstr","    constr")',advance='NO')
+    enddo
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 2*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,*)
     do 
       qval = qval + dq
       if(qval.gt.qmax) exit
-      write(6,'(1x,F10.1)',advance='NO') qval
+      write(6,'(1x,F10.2)',advance='NO') qval
       do iD = 1, nD
         if(qval.lt.qlim(1,iD) .or. qval.gt.qlim(2,iD)) then
           write(6,'(2(7x,"-",2x))',advance='NO')
@@ -314,6 +333,10 @@ contains
       enddo 
       write(6,*)
     end do
+    write(6,'(1x)',advance='NO')
+    do iD = 1, 2*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
     write(6,*)
 
   end subroutine
