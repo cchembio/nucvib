@@ -1,11 +1,11 @@
 #!/bin/bash -l
-#!/bin/bash
 
 set -euo pipefail
 
 UUID=$(uuidgen)
 
 # Defaults
+ROOTDIR=`pwd`
 TDIR="${SCRATCH:-${TMPDIR:-/tmp}}"
 CONCAT_OUTPUT=""
 BACKUP=true
@@ -45,7 +45,7 @@ log() {
 
 cleanup() {
   if [[ -n "${RUNDIR:-}" && -d "$RUNDIR" ]]; then
-    echo "Writing runinfo.txt to $RUNDIR before cleanup"
+    echo "Writing runinfo.txt before cleanup"
     {
       echo "Run UUID: $UUID"
       echo "Run timestamp: $(date)"
@@ -78,7 +78,9 @@ cleanup() {
     } > "$RUNDIR/runinfo.txt"
 
     if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" ]]; then
-      cp "$RUNDIR/runinfo.txt" "$BACKUP_DIR/" || true
+      cp "$RUNDIR/runinfo.txt" "$BACKUP_DIR/"
+    else
+      cp "$RUNDIR/runinfo.txt" "$ROOTDIR/"
     fi
 
     if [[ "$KEEP_SCRATCH" == false ]]; then
@@ -160,16 +162,25 @@ RUNID="nucvib_$(date +%Y%m%d_%H%M%S)_$$"
 RUNDIR="$TDIR/$USER_REAL/$RUNID"
 mkdir -p "$RUNDIR"
 INPUT_BASENAME=$(basename "$INPUT_FILE")
-cp "$INPUT_FILE" "$RUNDIR/"
+cp "$INPUT_FILE" "$RUNDIR/."
 
 log "Using scratch dir: $RUNDIR"
+log "Using input file: $INPUT_FILE"
+log "`cat $INPUT_FILE`"
 
-pushd "$RUNDIR" > /dev/null
+if command -v pushd >/dev/null 2>&1; then
+  log "Switching to scratch directory using pushd"
+  pushd "$RUNDIR" > /dev/null
+else
+  log "Switching to scratch directory using cd"
+  cd "$RUNDIR"
+fi
 
-log "Step 1: Running nucinp.x"
-"$EXECDIR/nucinp.x" "$INPUT_BASENAME"
+log "Step 1: Running nucinp.x in mode 1"
+"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 1
+log "Current files: `ls -ltr`"
 
-FIT_INPUT="nucfit.inp"
+FIT_INPUT="fit.inp"
 FIT_OUT="fit.out"
 if [[ -f "$FIT_INPUT" ]]; then
   log "Step 2: Running nucfit.x"
@@ -178,11 +189,14 @@ else
   log "Step 2: Skipped (no $FIT_INPUT found)"
 fi
 
-log "Step 3 prep: Running nucinp.x with arg 2"
+log "Step 3: Running nucinp.x in mode 2"
 "$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2
+log "Current files: `ls -ltr`"
 
-log "Step 3: Running nucvib.x"
-"$EXECDIR/nucvib.x" > vib.out
+VIB_INPUT="vib.inp"
+VIB_OUT="vib.out"
+log "Step 4: Running nucvib.x"
+"$EXECDIR/nucvib.x" < "$VIB_INPUT" > "$VIB_OUT"
 
 if [[ -n "$CONCAT_OUTPUT" ]]; then
   CONCAT_TMP="$(basename "$CONCAT_OUTPUT")"
@@ -191,7 +205,13 @@ if [[ -n "$CONCAT_OUTPUT" ]]; then
   [[ -f "vib.out" ]] && cat vib.out >> "$CONCAT_TMP" || true
 fi
 
-popd > /dev/null
+if command -v pushd >/dev/null 2>&1; then
+  log "Switching back to base directory using popd"
+  popd > /dev/null
+else
+  log "Switching back to base directory using cd"
+  cd "$ROOTDIR"
+fi
 
 BACKUP_DIR=""
 if [[ "$BACKUP" == true ]]; then
@@ -211,10 +231,10 @@ for FILE in "$RUNDIR"/*; do
     continue
   fi
   if [[ "$BACKUP" == true && -f "$BASENAME" ]]; then
-    mv "$BASENAME" "$BACKUP_DIR/"
-    log "Moved existing $BASENAME to $BACKUP_DIR/"
+    cp "$BASENAME" "$BACKUP_DIR/"
+    log "Copied existing $BASENAME to $BACKUP_DIR/"
   fi
-  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" =~ \.dat$ ]]; then
+  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" = "nmode.pot" || "$BASENAME" =~ \.cube$ || "$BASENAME" =~ \.wfu$  ]]; then
     cp "$RUNDIR/$BASENAME" .
     log "Copied back: $BASENAME"
   fi
