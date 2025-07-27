@@ -159,7 +159,8 @@ program NucFit
       call sampling_iter_fit_print(maciter,miciter,npi,nc1D(i),sig,dsig,chi,dchi,crit,macconv,min(1,info))
       if(macconv.le.0) cycle
       call sampling_eval_train_test_sig(n1D(i),eni,ef,wi,sig_train,sig_test,0)
-      call fit_print_results(1,nko,i,n1D(i),np,nc1D(i),coeff1D(1,i),ipot1D(1,1,i),maxnc1D,koord,eni,ef,wi,sig_train,sig_test,facte,info)
+      call fit_print_results(1,nko,i,n1D(i),np,nc1D(i),coeff1D(1,i),ipot1D(1,1,i),maxnc1D, &
+                             koord,eni,ef,wi,sig_train,sig_test,facte,info)
       exit
     enddo
   enddo
@@ -178,13 +179,15 @@ program NucFit
             call nmode_build_pot_2D(miciter,iko,jko,ij,sym(iko),npi,sym(jko),npj)
             call fit_pot_2D(ij,nko,np,koord,eni,ef,wi,sig,dsig,chi,dchi,facte)
             call fit_chk_conv(2,ij,miciter,chi,dchi,micconv)
-            if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc2D(ij),sig,dsig,chi,dchi,crit,macconv,info)
+            if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc2D(ij),sig, &
+                                                                        dsig,chi,dchi,crit,macconv,info)
           enddo
           call eval_fine_grid_2D(nko,maciter,iko,jko,ij,nc2D(ij),coeff2D(1,ij),ipot2D(1,1,ij),maxnc1D,macconv)
           call sampling_iter_fit_print(maciter,miciter,npiter,nc2D(ij),sig,dsig,chi,dchi,crit,macconv,min(1,info))
           if(macconv.le.0) cycle
           call sampling_eval_train_test_sig(n2D(ij),eni,ef,wi,sig_train,sig_test,0)
-          call fit_print_results(2,nko,ij,n2D(ij),np,nc2D(ij),coeff2D(1,ij),ipot2D(1,1,ij),maxnc1D**2,koord,eni,ef,wi,sig_train,sig_test,facte,info)
+          call fit_print_results(2,nko,ij,n2D(ij),np,nc2D(ij),coeff2D(1,ij),ipot2D(1,1,ij),maxnc1D**2,koord,eni,ef, &
+                                 wi,sig_train,sig_test,facte,info)
           exit
         enddo
       enddo
@@ -199,20 +202,23 @@ program NucFit
         do kko=jko+1,nko
           call sampling_3D_init(maciter,iko,jko,kko,ijk,maxval(n1d)-1,n1d(iko)-1,n1d(jko)-1,n1d(kko)-1,ind3d)
           do
-            call sampling_3D_update(maciter,nko,np,maxval(n1d),iko,jko,jko,ijk,abs(min1d(iko)),abs(min1d(jko)),abs(min1d(kko)), &
-                                    n1D(iko)-1,n1D(jko)-1,n1D(kko)-1,co3D,ind3d,w,wi,npi,npj,npk,npiter)
+            call sampling_3D_update(maciter,nko,np,maxval(n1d),iko,jko,jko,ijk,abs(min1d(iko)), &
+                                    abs(min1d(jko)),abs(min1d(kko)),n1D(iko)-1,n1D(jko)-1,n1D(kko)-1, &
+                                    co3D,ind3d,w,wi,npi,npj,npk,npiter)
             call fit_pot_init(miciter,nc3D(ijk),sig,micconv)
             do while(micconv.eq.0)
               call nmode_build_pot_3D(miciter,iko,jko,kko,ijk,sym(iko),npi,sym(jko),npj,sym(kko),npk)
               call fit_pot_3D(ijk,nko,np,koord,eni,ef,wi,sig,dsig,chi,dchi,facte)
               call fit_chk_conv(3,ijk,miciter,chi,dchi,micconv)
-              if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc3D(ijk),sig,dsig,chi,dchi,crit,macconv,info)
+              if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc3D(ijk), &
+                                                                          sig,dsig,chi,dchi,crit,macconv,info)
             enddo
             call eval_fine_grid_3D(nko,maciter,iko,jko,kko,ijk,nc3D(ijk),coeff3D(1,ijk),ipot3D(1,1,ijk),maxnc1D,macconv)
             call sampling_iter_fit_print(maciter,miciter,npiter,nc3D(ijk),sig,dsig,chi,dchi,crit,macconv,min(1,info))
             if(macconv.le.0) cycle
             call sampling_eval_train_test_sig(n3D(ijk),eni,ef,wi,sig_train,sig_test,0)
-            call fit_print_results(3,nko,ijk,n3D(ijk),np,nc3D(ijk),coeff3D(1,ijk),ipot3D(1,1,ijk),maxnc1D**3,koord,eni,ef,wi,sig_train,sig_test,facte,info)
+            call fit_print_results(3,nko,ijk,n3D(ijk),np,nc3D(ijk),coeff3D(1,ijk),ipot3D(1,1,ijk),maxnc1D**3,koord, &
+                                   eni,ef,wi,sig_train,sig_test,facte,info)
             exit
           enddo
         enddo

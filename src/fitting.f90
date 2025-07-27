@@ -396,7 +396,8 @@ subroutine fit_print_final_results(nko,np,nc,cv,ipot,coord,e,ef,w,sig_all,sig_tr
   call sampling_eval_train_test_sig(np,e,ef,wx,sig_train_rel,sig_test_rel,1)
   deallocate(wx)
   !
-  write(6,'(/1x,"DATA USAGE",//1x,"PROVIDED:",I6,/1x,"    USED:",I6,/1x,"COVERAGE:",F6.2)') np,npx,dble(npx)/dble(np)*100.d0
+  write(6,'(/1x,"DATA USAGE",//1x,"PROVIDED:",I6,/1x,"    USED:",I6,/1x,"COVERAGE:",F6.2)') &
+          np,npx,dble(npx)/dble(np)*100.d0
   !
   write(6,'(/1x,"FITTED POTENTIAL",//2x,"TERM",4x,"COEFF",7x,"  I  J  K",/1x,31("-"))')
   do ic=1,nc
@@ -404,9 +405,12 @@ subroutine fit_print_final_results(nko,np,nc,cv,ipot,coord,e,ef,w,sig_all,sig_tr
   enddo
   write(6,*)
   !
-  write(6,'(1X,"FULL  STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') sig_all,sig_all*escale,sig_all_rel*100.d0
-  write(6,'(1X,"TRAIN STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') sig_train,sig_train*escale,sig_train_rel*100.d0
-  write(6,'(1X,"TEST  STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') sig_test,sig_test*escale,sig_test_rel*100.d0
+  write(6,'(1X,"FULL  STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') &
+          sig_all,sig_all*escale,sig_all_rel*100.d0
+  write(6,'(1X,"TRAIN STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') &
+          sig_train,sig_train*escale,sig_train_rel*100.d0
+  write(6,'(1X,"TEST  STANDARD DEVIATION [A.U.], [CM-1] AND RELATIVE [%]:",5X,F16.10,F12.4,F7.2)') &
+          sig_test,sig_test*escale,sig_test_rel*100.d0
   write(6,*)
   if(info.eq.0) return
   do ip=1,np

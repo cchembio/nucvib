@@ -61,9 +61,11 @@ fi
 case "$FC" in
   ifort)
     DEBUGFLAGS="-g -O0 -traceback -check all"
+    MODULE="-module"
     ;;
   gfortran)
     DEBUGFLAGS="-g -O0 -fcheck=all -Wall -fbacktrace"
+    MODULE="-J"
     ;;
   nvfortran|pgfortran)
     DEBUGFLAGS="-g -O0 -Mbounds -Mchkptr"
@@ -114,6 +116,8 @@ LIBS="$LIBS"
 GITREF="$GITREF"
 PREFIX="$PREFIX"
 DEBUGFLAGS="$DEBUGFLAGS"
+INCLUDE="$INCLUDE"
+MODULE="$MODULE"
 EOF
 
 # --- Generate Makefile ---
@@ -124,6 +128,7 @@ sed -e "s|@FC@|$FC|g" \
     -e "s|@GITREF@|$GITREF|g" \
     -e "s|@PREFIX@|$PREFIX|g" \
     -e "s|@DEBUG@|$DEBUGFLAGS|g" \
+    -e "s|@MODULE@|$MODULE|g" \
     Makefile.in > Makefile
 
 # --- Generate bin/nucvib wrapper with hardcoded prefix ---

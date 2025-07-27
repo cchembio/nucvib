@@ -8,6 +8,16 @@ subroutine setup_potential()
 
   character(len=100) :: cfile
 
+  interface
+    subroutine alloc_Vgrid(nD,ipot,iprt,ngi,ng)
+      integer, intent(in) :: nD
+      integer, intent(in) :: ipot
+      integer, intent(in) :: iprt
+      integer, intent(in), optional :: ngi(nD)
+      integer, intent(in), optional :: ng
+    end subroutine
+  end interface 
+
   ! init_grid is done for all potential types since it will
   ! be used also for poly-types in combination with grid solvers
   write(6,'(/1x,"================")')

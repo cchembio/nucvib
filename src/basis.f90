@@ -403,7 +403,8 @@ subroutine autosolve_head(imethod,its,conv,thr_conv)
   implicit none
 
   integer,           intent(in) :: imethod
-  integer,           intent(in) :: its,conv
+  integer,           intent(in) :: its
+  double precision,  intent(in) :: conv
   double precision, intent(out) :: thr_conv
 
   character(len=2) :: cnum

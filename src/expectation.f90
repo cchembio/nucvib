@@ -5,8 +5,8 @@ subroutine setup_fbr_expectation(nD,ylam,qco,iprt,iopt)
   implicit none
 
   integer, intent(in) :: nD
-  integer, intent(in) :: ylam(nD)
-  integer, intent(in) :: qco(nD,nD)
+  double precision, intent(in) :: ylam(nD)
+  double precision, intent(in) :: qco(nD,nD)
   integer, intent(in) :: iprt
   integer, intent(in) :: iopt
 

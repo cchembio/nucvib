@@ -102,5 +102,5 @@ nucvib.x: ${OBJ3} ${SRCDIR}nucvib.o
 	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o ${OBJ3} ${LIBS}
 
 %.o : %.f*
-	$(FC) $(FFLAG) -c -module ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
 
