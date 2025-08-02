@@ -1,6 +1,7 @@
 subroutine setup_fbr_expectation(nD,ylam,qco,iprt,iopt)
 
   use mod_fbr_dat
+  use mod_tools, only: timer
 
   implicit none
 
@@ -10,8 +11,13 @@ subroutine setup_fbr_expectation(nD,ylam,qco,iprt,iopt)
   integer, intent(in) :: iprt
   integer, intent(in) :: iopt
 
+  write(6,'(/1x,"==================")')
+  write(6,'( 1x,"BUILDING OPERATORS")') 
+  write(6,'( 1x,"==================")')
   call alloc_operators(nD,nbas,iprt,iopt)
+  call timer('Operators',-1)
   call build_operators_nD(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
+  call timer('Operators',+1)
   if(iprt.eq.99.and.iopt.eq.0) call print_operators(nD,nbas)
   return
 
@@ -59,6 +65,7 @@ end subroutine
 
 subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
 
+  use mod_tools, only: status_bar
   use mod_exp_dat
   use mod_fbr_dat, only: maxnfu,maxmpu
 
@@ -76,6 +83,7 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
   integer,          intent(in)  :: iopt
 
   integer :: iD,jD,kD
+  integer :: nstp,istp
   integer :: ig(nD)
   integer :: iend
 
@@ -86,7 +94,8 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
   double precision :: xyz(nD)
 
   one=1.d0
-  ig=1 
+  !
+  ig=1
   do
     call gauss_int_gridp(nD,ig,XQn,one,q)
     call gauss_int_gridp(nD,ig,XQn,ylam,qy)

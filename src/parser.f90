@@ -9,6 +9,8 @@ subroutine get_progpars()
  
   implicit none
 
+  integer :: i
+
   double precision :: dat(8) 
 
   read(5,'(A100)') ctitel
@@ -45,7 +47,12 @@ subroutine get_progpars()
     case(4)
       efakt=factev
   end select
-  iconst=nint(abs(dat(7)))
+  i = nint(abs(dat(7)))
+  ! Sum of Powers of 2 to control the following optional features
+  iconst=0
+  ipatch=1
+  if(and(i,1).ne.0) iconst=1 ! 1: activate constrained calculation
+  if(and(i,2).ne.0) ipatch=0 ! 2: deactivate PES patching
   iprt=nint(abs(dat(8)))
   read(5,*) mass
   xmass=mass
@@ -143,6 +150,12 @@ subroutine print_progpars()
     case(4)
       write(6,'(" DSYEVX")') 
   end select
+  WRITE(6,'(1x,"PATCHED PES:  ")',advance='NO') 
+  if(ipatch.eq.1) then
+    WRITE(6,'(" YES")') 
+  else
+    WRITE(6,'("  NO")') 
+  endif
   WRITE(6,'(1x,"CONSTRAINED:  ")',advance='NO') 
   if(iconst.eq.1) then
     WRITE(6,'(" YES    REF:")',advance='NO') 

@@ -263,4 +263,63 @@ subroutine transpose_sqmat(n,A)
 
 end subroutine
 
+subroutine status_bar(i, n_steps)
+  implicit none
+  integer, intent(in) :: i, n_steps
+  integer :: curr_percent, n_done, width
+  real :: frac
+  character(len=100) :: bar
+  integer, save :: last_percent = -5
+
+  width = 50
+  frac = real(i) / real(n_steps)
+  curr_percent = int(frac * 100.0)
+
+  if (curr_percent >= last_percent + 5 .or. curr_percent == 100) then
+     n_done = int(frac * width)
+     bar = repeat('=', n_done) // repeat(' ', width - n_done)
+     write(6,'(A,A,A,A,I3,A)', advance='no') CHAR(13), '[', bar, ']' , curr_percent, '%'
+     call flush(6)
+     last_percent = curr_percent
+  end if
+  if(curr_percent == 100) last_percent = -5 ! reset
+end subroutine status_bar
+
+subroutine timer(label, mode)
+  implicit none
+  character(len=*), intent(in) :: label
+  character(len=:), allocatable :: plab
+  integer, intent(in) :: mode
+  real, save :: t_start
+  real, save :: t_total=0
+  real :: t_now, t_elapsed
+  integer :: hours, minutes
+  integer :: seconds
+  integer :: lenlab
+
+  call cpu_time(t_now)
+  if (mode < 0) then
+     t_start = t_now
+  else if (mode > 0) then
+     lenlab=max(len_trim(label)+2,9)
+     allocate(character(len=lenlab) :: plab)
+     t_elapsed = t_now - t_start
+     hours   = int(t_elapsed / 3600.0)
+     minutes = int(mod(t_elapsed, 3600.0) / 60.0)
+     seconds = int(mod(t_elapsed, 60.0))
+     plab= repeat(' ',lenlab-len_trim(label)-2)//trim(label)//': '
+     write(6,'(/1x,A, I2.2, ":", I2.2, ":", I2.2, " (", F10.2, " s)")') &
+           plab, hours, minutes, seconds, t_elapsed
+     t_total = t_total + t_elapsed
+     hours   = int(t_total / 3600.0)
+     minutes = int(mod(t_total, 3600.0) / 60.0)
+     seconds = mod(t_total, 60.0)
+     plab= repeat(' ',lenlab-9)//'Runtime: '
+     write(6,'(1x,A, I2.2, ":", I2.2, ":", I2.2, " (", F10.2, " s)")') &
+           plab, hours, minutes, seconds, t_total
+     call flush(6)
+     deallocate(plab)
+  end if
+end subroutine timer
+
 end module

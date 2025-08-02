@@ -39,6 +39,8 @@ SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)eigdat.f90 \
         $(SRCDIR)expdat.f90 \
         $(SRCDIR)dendat.f90 \
+        $(SRCDIR)trust.f90 \
+        $(SRCDIR)pes_patch.f90 \
         $(SRCDIR)constrained.f90 \
         $(SRCDIR)parser.f90 \
         $(SRCDIR)potential.f90 \
@@ -49,7 +51,6 @@ SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)eigval.f90 \
         $(SRCDIR)basis.f90 \
         $(SRCDIR)harmonic.f90 \
-        $(SRCDIR)autobasis.f90 \
         $(SRCDIR)hermite.f90 \
         $(SRCDIR)fbr.f90 \
         $(SRCDIR)dvr.f90 \

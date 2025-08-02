@@ -74,6 +74,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   integer :: istat
   integer :: newsym(nko)
   integer :: jcut
+  integer :: ounit
   
   double precision :: V0
   double precision :: su
@@ -124,6 +125,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   ! setup indexing (use step length and min/max in 1D)
   newsym=sym
   jcut=icut
+  open(newunit=ounit,file='xfit.dat',status='REPLACE')
   do iko=1,nko
     xmin=9.d9
     xmax=-9.d9
@@ -171,6 +173,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
     enddo
     max1D(iko,1)=xmin
     max1D(iko,2)=xmax
+    write(ounit,'(2F15.8)') xmin,xmax
     min1D(iko)=nint(xmin/step(iko))
     n1D(iko)=nint((xmax-xmin)/step(iko))+1
     ! check if 1D has symmetry
@@ -189,6 +192,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
     endif
 !   write(6,'(I4,2x,2F10.4,2i5)') i,xmin,xmax,n1D(iko),min1D(iko)
   enddo
+  close(unit=ounit)
   if(icut.eq.0) write(6,*)
   write(6,'(1x,"*** STEPS: ",3F10.4)') step
   write(6,'(1x,"*** MIN1D: ",3(3x,I3,4x))') abs(MIN1D)

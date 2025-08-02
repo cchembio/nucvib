@@ -1,8 +1,11 @@
 subroutine make_gauss(nD,nfu,mpu,iprt)
 
+  use mod_vibctrl, only: ipot
   use mod_fbr_dat, only: maxnfu,maxmpu,HOn,XQn,XJn
   use mod_hermite, only: herpol
   use mod_memory
+  use mod_pot_dat
+  use mod_trust_region
 
   implicit none
 
@@ -25,6 +28,7 @@ subroutine make_gauss(nD,nfu,mpu,iprt)
   do iD=1,nD
     call herpol(mpu(iD),nfu(iD),HOn(1,1,1,iD),XQn(1,iD),XJn(1,iD),iprt)
   enddo
+  if(ipot.eq.1.and.nD.gt.1) call convert_trust_region_q2n(nD,maxmpu,mpu,XQn)
   return
 
 end subroutine
@@ -46,8 +50,10 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
                              nn,bas,iprt)
 
   use mod_conversion, only:facte
-  use mod_vibctrl, only: ipot
+  use mod_vibctrl, only: ipot,ipatch
   use mod_fbr_dat, only: maxnfu,maxmpu
+  use mod_trust_region, only: nfit
+  use mod_pes_patch
 
   implicit none
 
@@ -63,9 +69,9 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
   integer,          intent(in)  :: bas(nD,nn)
   integer,          intent(in)  :: iprt
 
-  integer :: iD
+  integer :: iD,jD,iP
   integer :: iend,icnt
-  integer :: ig(nD)
+  integer :: ig(nD),ig_line(nD)
 
   double precision :: V
   double precision :: plam(nD)
@@ -73,12 +79,13 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
   double precision :: xyz(nD)
   double precision :: bra(nn)
   double precision :: ket(nn)
+  
+  double precision, allocatable, dimension(:) :: V_line
 
   call convert_ylam2plam(nD,ylam,om,plam)
+  !
   ig=1
-  icnt=0
-  do 
-    icnt=icnt+1
+  do  
     call gauss_int_gridp(nD,ig,XQn,ylam,qy)
     call convert_q2xyz(nD,qco,qy,xyz)
     if(ipot.eq.1) then
@@ -88,6 +95,37 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
         qy(iD)=XQn(ig(iD),iD)
       enddo
       call potproc(nD,qy,V)
+    endif
+    ! Potential patch algorithm
+    if(V.lt.0.d0.and.nD.ne.1.and.ipot.eq.1.and.ipatch.eq.1) then
+      do iD = nD, 1, -1  ! we try all directios until we find one which can be patched
+        ! Build the Potential along q_iD
+        ig_line=ig
+        if(allocated(V_line)) deallocate(V_line)
+        allocate(V_line(mpu(iD)))
+        do iP = 1, mpu(iD)
+          ig_line(iD)=iP
+          call gauss_int_gridp(nD,ig_line,XQn,ylam,qy)
+          call convert_q2xyz(nD,qco,qy,xyz)
+          call eval_pot_poly(nD,xyz,V_line(iP))
+        enddo
+        ! Check for the other coordinates if we are outside trust region
+        ! Trust region for q_iD is checked inside patching subroutine
+        icnt=0
+        do jD = 1, nD
+          if(jD.eq.iD) cycle
+          if(ig(jD).lt.nfit(1,jD).or.ig(jD).gt.nfit(2,jD)) icnt=icnt+1
+        enddo
+        call patch_1D_potential(mpu(iD),XQn(1,iD),V_line,icnt,nfit(1,iD),nfit(2,iD))
+        if(V_line(ig(iD)).gt.0.d0) then
+          V=V_line(ig(iD))
+          exit
+        endif
+      enddo
+      if(V.lt.0.d0) then
+        write(6,'(1x,"!!! ERROR !!! Unable to patch the potential.")')
+        call exit(1) 
+      endif
     endif
     call gauss_int_setup_braket(nD,nn,ig,bas,HOn,XJn,bra,ket)
     call gauss_int_add(nD,nn,ig,bas,bra,ket,plam,HOn,V,iprt)
@@ -303,3 +341,5 @@ subroutine gauss_int_iterate(nD,ig,mp,iend)
   return
 
 end subroutine
+
+

@@ -42,6 +42,9 @@ subroutine init_harmonic(nD)
 
   integer, intent(in) :: nD
 
+  write(6,'(/1x,"=========")') 
+  write(6,'( 1x,"HARMONICS")') 
+  write(6,'( 1x,"=========")') 
   allocate(qco(nD,nD))
   qco=0.d0
   allocate(ylam(nD))
@@ -181,9 +184,9 @@ subroutine print_hessian(nD,hess,istep)
 
   select case(istep)
     case(1)
-      write(6,'(/1x,"HESSIAN"/)') 
+      write(6,'(/1x,"HESSIAN",/1x,"-------")') 
     case(2)
-      write(6,'(/1x,"MASS-WEIGHTED HESSIAN"/)') 
+      write(6,'(/1x,"MASS-WEIGHTED HESSIAN",/1x,"---------------------")') 
   end select
   do iD=1,nD
     write(6,'(1x,3F10.6)') (hess(jD,iD),jD=1,iD)
@@ -204,9 +207,8 @@ subroutine frequencies(nD,om,ylam,qco,efakt)
 
   integer :: iD,jD
 
-  write(6,'(/1x,"=========")') 
-  write(6,'( 1x,"HARMONICS")') 
-  write(6,'( 1x,"========="/)') 
+  write(6,'(/1x,"FREQUENCIES AND NORMAL MODES")') 
+  write(6,'( 1x,"----------------------------")') 
   do iD=1,nD 
     if(abs(ylam(iD)).lt.1.d-12) ylam(iD)=0.d0
     om(iD)=sqrt(abs(ylam(iD)))

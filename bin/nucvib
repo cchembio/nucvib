@@ -1,4 +1,4 @@
-#!/bin/bash -l
+#!/bin/bash
 
 set -euo pipefail
 
@@ -77,7 +77,7 @@ cleanup() {
       ulimit -a
     } > "$RUNDIR/runinfo.txt"
 
-    if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" ]]; then
+    if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" && -f "$ROOTDIR/runinfo.txt" ]]; then
       cp "$RUNDIR/runinfo.txt" "$BACKUP_DIR/"
     else
       cp "$RUNDIR/runinfo.txt" "$ROOTDIR/"
@@ -166,7 +166,11 @@ cp "$INPUT_FILE" "$RUNDIR/."
 
 log "Using scratch dir: $RUNDIR"
 log "Using input file: $INPUT_FILE"
-log "`cat $INPUT_FILE`"
+nl=`cat $INPUT_FILE | wc -l`
+for i in `seq 1 $nl`; 
+do
+  log "`head -n $i $INPUT_FILE | tail -n 1`"
+done
 
 if command -v pushd >/dev/null 2>&1; then
   log "Switching to scratch directory using pushd"
@@ -178,7 +182,6 @@ fi
 
 log "Step 1: Running nucinp.x in mode 1"
 "$EXECDIR/nucinp.x" "$INPUT_BASENAME" 1
-log "Current files: `ls -ltr`"
 
 FIT_INPUT="fit.inp"
 FIT_OUT="fit.out"
@@ -191,7 +194,6 @@ fi
 
 log "Step 3: Running nucinp.x in mode 2"
 "$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2
-log "Current files: `ls -ltr`"
 
 VIB_INPUT="vib.inp"
 VIB_OUT="vib.out"
@@ -213,28 +215,27 @@ else
   cd "$ROOTDIR"
 fi
 
-BACKUP_DIR=""
-if [[ "$BACKUP" == true ]]; then
-  i=1
-  while [[ -d "out_$i" ]]; do ((i++)); done
-  BACKUP_DIR="out_$i"
-  mkdir "$BACKUP_DIR"
-  log "Backing up existing files to $BACKUP_DIR"
-  cp "$INPUT_FILE" "$BACKUP_DIR/"
-fi
-
 log "Copying results back to working directory..."
+BACKUP_DIR=""
 
 for FILE in "$RUNDIR"/*; do
   BASENAME=$(basename "$FILE")
   if [[ -n "$CONCAT_OUTPUT" && "$BASENAME" == "$(basename "$CONCAT_OUTPUT")" ]]; then
     continue
   fi
+  if [[ "$BASENAME" = "nuc.inp" ]]; then continue; fi
   if [[ "$BACKUP" == true && -f "$BASENAME" ]]; then
+    if [[ -z "$BACKUP_DIR" ]]; then
+      i=1
+      while [[ -d "out_$i" ]]; do ((i++)); done
+      BACKUP_DIR="out_$i"
+      mkdir "$BACKUP_DIR"
+      log "Backing up existing files to $BACKUP_DIR"
+    fi
     cp "$BASENAME" "$BACKUP_DIR/"
     log "Copied existing $BASENAME to $BACKUP_DIR/"
   fi
-  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" = "nmode.pot" || "$BASENAME" =~ \.cube$ || "$BASENAME" =~ \.wfu$  ]]; then
+  if [[ "$COPY_ALL" == true || "$BASENAME" =~ \.out$ || "$BASENAME" = "nmode.pot" || "$BASENAME" =~ \.cube$ || "$BASENAME" =~ \.wfu$ ]]; then
     cp "$RUNDIR/$BASENAME" .
     log "Copied back: $BASENAME"
   fi

@@ -1,9 +1,11 @@
 program NucVib
 
+  use mod_tools, only: timer
   use mod_memory
  
   implicit none
 
+  call timer('Harmonic',-1)
   call reset_mem()
   ! first we read all the relevant "basic" program parameters
   ! which define: - how many dimensions are we treating?
@@ -63,8 +65,10 @@ program NucVib
   call diagonalize_hamiltonian()
   ! 
   ! Final printout of the program. Will include density evaluation if requested.
-  ! 
+  !
+  call timer('Results',-1)
   call print_results()
+  call timer('Results',+1)
   !
   ! Were done so let's shut down the program "gracefully"
   !

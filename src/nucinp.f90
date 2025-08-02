@@ -12,6 +12,7 @@ program NucInp
   character(len=200) :: cbuf
   integer :: iloc_block
   integer :: istat
+  character(len=100) :: errmsg
   integer :: istep
   
   ! variables that will be used by both FIT and VIB
@@ -41,9 +42,11 @@ program NucInp
   integer :: idiag
   integer :: neig
   integer :: iener
+  integer :: inucopt
   character(len=:), allocatable :: cpot
   double precision, allocatable :: coeff(:)
   integer,          allocatable :: ipot(:,:)
+  double precision, allocatable :: xfit(:,:)
   integer,          allocatable :: nfu(:),mpu(:)
   integer,          allocatable :: ng(:)
   double precision, allocatable :: grid(:,:)
@@ -58,6 +61,7 @@ program NucInp
   integer,          allocatable :: states(:)
   integer :: iconst
   double precision, allocatable :: const(:)
+  integer :: ipatch
 
   call initialize()
   call get_arg(1,cfile)
@@ -67,7 +71,7 @@ program NucInp
   call set_titel(istat)
   inofit=1
   iloc_block=-iloc_block
-  call reset_head(iloc_block)
+  call reset_head(iunit,iloc_block)
   call find_line('*** FIT',iloc_block,istat)
   if(istat.eq.0) inofit=0
   select case(cstep)
@@ -76,12 +80,14 @@ program NucInp
       call build_fit_input()
     case("2") ! generate NucVib input
       iloc_block=-iloc_block
-      call reset_head(iloc_block)
+      call reset_head(iunit,iloc_block)
       call find_line('*** VIB',iloc_block,istat)
       call chk_required_block(istat,'*** VIB')
       call read_block_vib()
       call build_vib_input()
   end select
+  close(unit=iunit)
+  call exit(0)
   
 contains
 
@@ -96,6 +102,8 @@ contains
     iscal=0
     ecut=0.0d0
     isym=0
+    ipatch=1
+    iconst=0
     iprint=0.d0
     autobas_target=0
     autobas_conv=0
@@ -141,7 +149,7 @@ contains
     integer :: ilev,jlev
     integer :: jstat
     integer :: i
-
+ 
     iline=0
     ! First we count the number of leading asterisks in target
     ilen=len_trim(cblock)
@@ -152,7 +160,7 @@ contains
     ! Now we search 
     allocate(character(len=ilen) :: check)
     do
-      read(iunit,'(A200)',iostat=jstat) cbuf
+      read(iunit,'(A200)',iostat=jstat,iomsg=errmsg) cbuf
       if(jstat.ne.0) then ! EOF protection
         iline=jstat
         exit
@@ -180,21 +188,30 @@ contains
 
   end subroutine 
 
-  subroutine reset_head(iloc)
+  subroutine reset_head(iun,iloc)
 
     implicit none
 
+    integer, intent(in)    :: iun
     integer, intent(inout) :: iloc
     integer :: i
 
-    rewind(iunit)
+    rewind(unit=iun,iostat=istat)
+    if(istat.ne.0) then
+      write(0,'(1x,A,I6,A,A)') "ERROR REWINDING: ",istat," MSG: ",errmsg
+      call exit(istat)
+    endif
     if(iloc.lt.0) then
       iloc=0
       return
     endif
     i=0
     do
-      read(iunit,*,iostat=istat) cbuf
+      read(iun,'(A200)',iostat=istat,iomsg=errmsg) cbuf
+      if(istat.ne.0) then
+        write(0,'(1x,A,I6,A,A)') "ERROR SKIPPING AHEAD: ",istat," MSG: ",errmsg
+        call exit(istat)
+      endif
       i=i+1
       if(i.eq.iloc) exit
     enddo
@@ -314,7 +331,7 @@ contains
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
       write(0,*) "              Integer input required!"
-      CALL EXIT(1)
+      CALL EXIT(istat)
     endif
 
   end subroutine
@@ -330,6 +347,7 @@ contains
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
       write(0,*) "              Integer input required!"
+      CALL EXIT(istat)
     endif
 
   end subroutine
@@ -350,6 +368,7 @@ contains
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
       write(0,*) "              Float input required!"
+      CALL EXIT(istat)
     endif
   end subroutine
   
@@ -364,6 +383,7 @@ contains
     if(istat.ne.0) then
       write(0,*) "!!! ERROR !!! While reading ",trim(cname),"."
       write(0,*) "              Float input required!"
+      CALL EXIT(istat)
     endif
 
   end subroutine
@@ -379,8 +399,9 @@ contains
     call find_line('** POTENTIAL',iloc_section,istat)
     call chk_required_block(istat,'** POTENTIAL') ! this is a necessary section
     call read_fit_section_potential(iloc_section)
+    !
     ! The following sections are optional and if not set, defaults will be used
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** REFERENCE',iloc_section,istat)
     if(istat.eq.0) then
@@ -388,7 +409,7 @@ contains
       call read_dp_data('REFERENCE',nD,ref)
     end if
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** SCALING',iloc_section,istat)
     if(istat.eq.0) then
@@ -396,19 +417,19 @@ contains
       call read_dp_data('SCALING',nD,scal)
     end if
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** CUTOFF',iloc_section,istat)
     if(istat.eq.0)  call read_dp_val('CUTOFF',ecut)
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     call find_line('** SYMMETRY',iloc_section,istat)
     if(istat.eq.0) then
       isym=1
       call read_int_data('SYMMETRY',nD,sym)
     end if
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** PRINT',iloc_section,istat)
     if(istat.eq.0) call read_int_val('PRINT',iprint)
@@ -433,7 +454,7 @@ contains
     call read_potdata(iloc_opt) 
     ! Now we can check for optional field COUPLING which modifies the nc
     ! variable (overwrites value determined in POTDATA section)
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     call find_line('* COUPLING',iloc_opt,istat)
     if(istat.eq.0) then
       call read_int_val('COUPLING',inc)
@@ -464,7 +485,7 @@ contains
     open(newunit=iun_pot,file=cpotdat,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTDATA: ",cpotdat
-      call exit(1)
+      call exit(istat)
     endif
     ! We need to check how many dimensions we are dealing with.
     ! We require the potdat file to be formatted as follows:
@@ -489,7 +510,7 @@ contains
     if(iun_pot.ne.iunit) then
       rewind(iun_pot)
     else
-      call reset_head(ihead_loc)
+      call reset_head(iunit,ihead_loc)
     endif
     do ip=1,np
       read(iun_pot,*) (coord(iD,ip),iD=1,nD),v(ip)
@@ -523,7 +544,9 @@ contains
         write(ounit,'(F10.6)',advance='NO') coord(iD,iP)
       end do
       write(ounit,'(F16.10,F10.4)') v(iP),1.0d0
+      if(mod(ip,200).eq.0) call FLUSH(unit=ounit)
     enddo
+    close(unit=ounit)
 
   end subroutine
 
@@ -549,7 +572,7 @@ contains
     allocate(nfu(nD),mpu(nD))
     allocate(grid(2,nD),ng(nD))
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** MASS',iloc_section,istat)
     if(istat.eq.0) then
@@ -561,12 +584,12 @@ contains
       mass=1.00782503207d0
     endif
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** SOLVER',iloc_section,istat)
     call read_vib_section_solver(istat)
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** VIBSTATES',iloc_section,istat)
     if(istat.eq.0) then
@@ -577,7 +600,7 @@ contains
       neig=1
     endif
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** CONSTRAINT',iloc_section,istat)
     if(istat.eq.0.and.isolver.eq.1) then
@@ -593,17 +616,22 @@ contains
       call exit(1)
     endif
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** DIAG',iloc_section,istat)
     call read_vib_section_diag(istat)
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
+    iloc_section=iloc_block 
+    call find_line('** NOPATCH',iloc_section,istat)
+    if(istat.eq.0) ipatch=0
+    !
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** UNITS',iloc_section,istat)
     call read_vib_section_unit(istat)
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     if(isolver.eq.1) then 
       call find_line('** BASIS',iloc_section,istat)
       if(istat.eq.0) then
@@ -630,7 +658,7 @@ contains
       endif
     endif
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     call find_line('** DENSITY',iloc_section,istat)
     if(istat.eq.0) then
       call read_vib_section_dens(iloc_section)
@@ -638,7 +666,7 @@ contains
       ndens=0
     endif
     !
-    call reset_head(iloc_block)
+    call reset_head(iunit,iloc_block)
     iloc_section=iloc_block 
     call find_line('** PRINT',iloc_section,istat)
     if(istat.eq.0) call read_int_val('PRINT',iprint)
@@ -675,7 +703,7 @@ contains
       end select
     endif
     ! check if a block POTFILE exists and if it does, read the potential
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* FILE',iloc_opt,istat)
     if(ipot_type.ne.4) then
@@ -693,7 +721,7 @@ contains
     endif
     if(nD.ne.0) return
     !
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* DIM',iloc_opt,istat)
     call chk_required_block(istat,'* DIM')
@@ -728,7 +756,7 @@ contains
     open(newunit=iun_pot,file=cpot,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTFILE: ",cpot
-      call exit(1)
+      call exit(istat)
     endif
     ! We need to check how many dimensions we are dealing with.
     ! We require the potfile to be formatted as follows:
@@ -744,7 +772,7 @@ contains
     read(iun_pot,'(A200)') cbuf
     call count_datavals(cbuf,nD,istat) 
     if(istat.ne.0) then
-      write(0,*) "!!! ERROR !!! While reading POTFILE."
+      write(0,'(1x,A)') "!!! ERROR !!! While reading POTFILE."
       call exit(1)
     endif
     if(ipot_type.ne.1) return ! only for polynomials we need to read further here
@@ -761,13 +789,20 @@ contains
     if(iun_pot.ne.iunit) then
       rewind(iun_pot)
     else
-      call reset_head(ihead_loc)
+      call reset_head(iunit,ihead_loc)
     endif
     do ic=1,nc
       read(iun_pot,*) coeff(ic),(ipot(iD,ic),iD=1,nD)
     enddo
-    if(iun_pot.ne.iunit) close(iun_pot) ! only for external files
-    
+    if(iun_pot.ne.iunit) then
+      close(iun_pot) ! only for external files#
+      open(newunit=iun_pot,file='xfit.dat',STATUS='OLD')
+      allocate(xfit(2,nD))
+      do iD = 1, nD
+        read(iun_pot,*) xfit(:,iD)
+      enddo
+      close(unit=iun_pot,status='DELETE')
+    endif
   end subroutine
 
   subroutine read_vib_section_solver(ichk)
@@ -880,24 +915,24 @@ contains
     integer :: iD,ic
 
     ihead_loc=ihead
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* NFU',iloc_opt,istat)
     if(istat.eq.0) call read_int_data('NFU',nD,nfu)
     ! 
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* MPU',iloc_opt,istat)
     if(istat.eq.0) call read_int_data('MPU',nD,mpu) 
     !
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* AUTOBASIS',iloc_opt,istat)
     if(istat.eq.0) then
       iloc_var=iloc_opt
       call find_line('TARGET',iloc_var,istat)
       if(istat.eq.0) call read_int_val('TARGET',autobas_target)
-      call reset_head(iloc_opt)
+      call reset_head(iunit,iloc_opt)
       call find_line('CONV',iloc_var,jstat)
       if(jstat.eq.0) call read_int_val('CONV',autobas_conv)
       ! fallback to default for unset parameters
@@ -945,7 +980,7 @@ contains
       enddo
     endif
     ! 
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* STRIDE',iloc_opt,istat)
     if(istat.eq.0) then 
@@ -962,14 +997,14 @@ contains
       endif
     endif
     !
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* AUTOGRID',iloc_opt,istat)
     if(istat.eq.0) then
       iloc_var=iloc_opt
       call find_line('TARGET',iloc_var,istat)
       if(istat.eq.0) call read_int_val('TARGET',autogrd_target)
-      call reset_head(iloc_opt)
+      call reset_head(iunit,iloc_opt)
       call find_line('CONV',iloc_var,istat)
       if(istat.eq.0) call read_int_val('CONV',autogrd_conv)
       ! fallback to default for unset parameters
@@ -1029,7 +1064,7 @@ contains
       states(1)=1 
     endif
     ! 
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* GEOMETRY',iloc_opt,istat)
     call chk_required_block(istat,'* GEOMETRY') ! Required block
@@ -1048,7 +1083,7 @@ contains
     allocate(character(len=len_geom) :: cgeom(nat))
     ! read the geometry
     iloc_opt=iloc_opt+1 ! skip over NAT
-    call reset_head(iloc_opt) ! reset to start of geometry
+    call reset_head(iunit,iloc_opt) ! reset to start of geometry
     do iat=1,nat
       read(iunit,'(A200)') cbuf
       cgeom(iat)=trim(cbuf)
@@ -1057,7 +1092,7 @@ contains
     if(isolver.eq.2) return ! DVR already has grid definition at this point
     allocate(grid_dens(2,nD),ng_dens(nD),dir_dens(nD))
     !
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* GRID',iloc_opt,istat)
     if(istat.eq.0) then 
@@ -1082,7 +1117,7 @@ contains
       enddo
     endif
     ! 
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* STRIDE',iloc_opt,istat)
     if(istat.eq.0) then 
@@ -1098,13 +1133,13 @@ contains
       ng_dens=11
     endif
     !
-    call reset_head(ihead_loc)
+    call reset_head(iunit,ihead_loc)
     iloc_opt=ihead_loc
     call find_line('* DIRECTION',iloc_opt,istat)
     if(istat.eq.0) then 
       read(iunit,*,iostat=istat) dir_dens(:)
       if(istat.ne.0) then
-        write(0,'(1x,A)') "!!! ERROR !!! While reading DIRECTION for DENSITY grid."
+        write(iunit,'(1x,A)') "!!! ERROR !!! While reading DIRECTION for DENSITY grid."
         call exit(1)
       endif
     else
@@ -1140,7 +1175,8 @@ contains
     dat(4) = dble(neig)+0.1d0*dble(idiag)
     dat(5) = dble(ndens)
     dat(6) = dble(iener)
-    dat(7) = dble(iconst)
+    inucopt=iconst+(1-ipatch)*2
+    dat(7) = dble(inucopt)
     dat(8) = dble(iprint)
     write(ounit,'(8F10.1)') dat
     write(cmass,'(F20.15)') mass
@@ -1162,6 +1198,9 @@ contains
             write(ounit,'(i3)',advance='NO') ipot(iD,ic)
           enddo
           write(ounit,*)
+        enddo
+        do id = 1, nd
+          write(ounit,'(2F15.8)') xfit(:,iD)
         enddo
         ! Basis definition
         do iD=1,nD
@@ -1195,7 +1234,7 @@ contains
         do iD=1,nD
           write(ounit,'(2F15.10)',advance='NO') grid_dens(:,id)
           write(ounit,'(I5)',advance='NO') ng_dens(iD)
-          write(ounit,'(F5.0)') 1.d0
+          write(ounit,'(I5)') 1
         enddo
       endif
       ! states for density

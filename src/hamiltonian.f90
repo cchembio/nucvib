@@ -58,8 +58,11 @@ end subroutine
 
 subroutine build_fbr_hamiltonian(nD,iprt,efakt)
 
+  use mod_vibctrl, only: ipot,ipatch
+  use mod_tools, only: timer
   use mod_harm_dat
   use mod_fbr_dat
+  use mod_trust_region
 
   implicit none
   
@@ -67,17 +70,21 @@ subroutine build_fbr_hamiltonian(nD,iprt,efakt)
   integer, intent(in) :: iprt
   double precision, intent(in) :: efakt
 
+  call timer('Hamiltonian',-1)
   call init_hamiltonian(nbas,iprt,iprt)
+  if(ipatch.eq.1.and.ipot.eq.1) call report_trust_region(nD)
   call fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
                          nbas,bas,iprt)
   call check_sparsity(nbas)
   call print_hamiltonian(nbas,iprt,efakt)
+  call timer('Hamiltonian',+1)
   return
 
 end subroutine
 
 subroutine build_dvr_hamiltonian(nD,mass,ipot,iprt,efakt)
 
+  use mod_tools, only: timer
   use mod_grid_dat
   use mod_ham_dat
 
@@ -89,12 +96,14 @@ subroutine build_dvr_hamiltonian(nD,mass,ipot,iprt,efakt)
   integer,          intent(in) :: iprt
   double precision, intent(in) :: efakt
 
+  call timer('Hamiltonian',-1)
   call init_hamiltonian(ng,2,iprt)
   call build_Tkin_nD_sincDVR(nD,ngi,ng,dx,mass)
   call build_Vpot_nD_DVR(nD,ngi,ng,xmin,dx,xscale,ipot)
 ! Hmat = Tmat + Vmat
   call check_sparsity(ng)
   call print_hamiltonian(ng,iprt,efakt)
+  call timer('Hamiltonian',+1)
   return
 
 end subroutine
@@ -143,6 +152,7 @@ end subroutine
 subroutine diagonalize_hamiltonian()
 
   use mod_vibctrl
+  use mod_tools, only: timer
   use mod_ham_dat
   use mod_eig_dat
   use mod_constrained
@@ -152,16 +162,20 @@ subroutine diagonalize_hamiltonian()
   write(6,'(/1x,"=========================")') 
   write(6,'( 1x,"DIAGONALIZING HAMILTONIAN")') 
   write(6,'( 1x,"=========================")') 
+  call timer('Diagonalize',-1)
   call init_eigval(size(Hmat,1),neig,iprt)
   call diagonalize(size(Hmat,1),Hmat,neig,ev,xk,idiag)
+  call timer('Diagonalize',+1)
   if(iconst.eq.1) then
     write(6,'(/1x,"--------------------------------")') 
     write(6,'( 1x,"Starting constrained calculation")') 
     write(6,'( 1x,"--------------------------------")') 
     write(6,'(/1x,"Unconstrained Eigenvalue:",F20.10)') ev(1)*efakt 
+    call timer('Constrained',-1)
     call constrained_opt(nD,f)
     call add_constraint(nD,f,Hmat)
     call diagonalize(size(Hmat,1),Hmat,neig,ev,xk,idiag)
+    call timer('Constrained',+1)
   endif
   return
 

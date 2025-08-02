@@ -6,7 +6,3 @@ config.cache
 src/version.f90
 src/*.mod
 src/*.o
-# ignore runs in example folder (but not the input/script)
-example/*
-!example/nuc.inp
-!example/pot.dat

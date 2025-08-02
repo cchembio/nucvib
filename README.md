@@ -47,15 +47,15 @@ make install
 
 ## Usage
 
-After installation, the NucVib program suite is driven via the `nucvib` wrapper:
+After installation, the **NucVib** program suite is driven via the `nucvib` wrapper:
 
 ```bash
 /path/to/install/bin/nucvib input.inp
 ```
 
 The wrapper script automatically:
-- Creates a scratch working directory
-- Runs the workflow (`nucinp.x`, `nucfit.x`, `nucvib.x`)
+- Creates a scratch working directory (can be set via environment variables `TMPDIR` or `SCRATCH`)
+- Runs the workflow (`nucinp.x` -> `nucfit.x` -> `nucinp.x` -> `nucvib.x`)
 - Places results and output files directly in the current working directory (CWD)
 - If output files already exist, they are archived into a folder `out_N/` before the new run proceeds
 
@@ -126,6 +126,9 @@ Sections:
   - the algorithm forces the expectation value to coincide with the constraint
   - currently only supports the vibrational ground state
   - currently only implemented for `FBR` solver
+- `** NOPATCH` Switch 
+  - `NucVib` implements a patching algorithm for holes in a `POLY` based `FBR` calculation
+  - patching is applied only for integration points outside a trust region based on the fitted data
 - `** BASIS`
   - `* NFU` Input: [int] Format: [space separated]
     - highest harmonic oscillator quantum numbers for each dimension
@@ -179,6 +182,7 @@ The `nucvib` wrapper supports:
 | `-c`, `--concat FILE`| Concatenate outputs into `FILE` |
 | `--only-fit`         | Only perform the fitting of the potential |
 | `--copy-all`         | Copy back all files from scratch |
+| `--no-backup         | o not delete temporary scratch directory after run |
 | `--keep-scratch      | Do not delete temporary scratch directory after run |
 | `--tag STRING`       | Add user-defined tag to backup metadata |
 | `-v`, `--verbose`    | Print detailed execution info |
@@ -208,14 +212,7 @@ FC=gfortran FCFLAGS="-O3" LIBS="-lopenblas" ./configure
 
 ---
 
-## License
-
-© [Your Name or Institution], 20XX. All rights reserved.  
-(Or insert actual license here: MIT, BSD-3, GPL, etc.)
-
----
-
 ## Contact
 
-For questions, bug reports, or collaboration requests, open an issue or contact [your.email@example.com].
+For questions, bug reports, or collaboration requests, open an issue or contact [bschroe4@gwdg.de].
 

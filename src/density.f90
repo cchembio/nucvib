@@ -93,6 +93,8 @@ subroutine read_cube(nD,rconv)
   integer, intent(in) :: nD
   double precision, intent(in) :: rconv
 
+  character(len=200) :: cbuf
+
   integer :: iD
  
   cube=0.d0
@@ -228,9 +230,9 @@ subroutine print_fbr_density_analysis(nD,nbas,bas,ieig,wfu)
   if(nD.ge.2) then
     call eval_xy_expect(nD,nbas,wfu)
     call build_x_cov(nD,var,cov)
-    call print_expect('COV',nD,nD,cov(1,1))
+    call print_expect(' COV ',nD,nD,cov(1,1))
     call build_cor(nD,var,cov,cor)
-    call print_expect('COR',nD,nD,cor(1,1))
+    call print_expect(' COR ',nD,nD,cor(1,1))
     deallocate(cov,cor)
   endif
   deallocate(var)

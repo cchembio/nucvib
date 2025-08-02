@@ -3,6 +3,7 @@ subroutine setup_potential()
   use mod_vibctrl,  only: nD,ipot,iprt
   use mod_grid_dat, only: ngi,ng
   use mod_pot_dat,  only: nc
+  use mod_trust_region
 
   implicit none
 
@@ -29,6 +30,7 @@ subroutine setup_potential()
       call alloc_Vgrid(nD,ipot,0)
       call setup_pot_poly(nD,iprt) 
       call get_pot_poly(nD)
+      call get_trust_region(nD)
     case(2) ! grid based potential from "list"-like file
       read(5,'(A100)') cfile 
       call setup_grid_list(cfile,nD)
@@ -117,7 +119,7 @@ subroutine get_pot_poly(nD)
 
   integer, intent(in) :: nD
 
-  integer :: ic,iD
+  integer :: ic,iD,iz
   integer, dimension(nD) :: ip
   double precision :: c
 
@@ -130,10 +132,13 @@ subroutine get_pot_poly(nD)
     enddo
     if(sum(ip).eq.0) Eref=c
   enddo
+! do iD = 1, nD
+!   read(5,*) (xfit(iz,iD),iz=1,2)
+! enddo
   write(6,'(/1x,"POLYNOMIAL EXPANSION"/)')
-  do ic=1,nc
+  do ic = 1, nc
     write(6,'(1x,I5,":")',advance='NO') ic
-    do iD=1,nD
+    do iD =1, nD
       write(6,'(I3)',advance='NO') pot(iD,ic)
     enddo
     write(6,'(F17.12)',advance='NO') cv(ic)

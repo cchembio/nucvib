@@ -1,6 +1,5 @@
 *** TITEL
 H2O-H2O H-bond proton density 3D
-
 *** FIT
 ** POTENTIAL
 * POTDATA
@@ -11,7 +10,6 @@ pot.dat
 1. 1. -1.
 ** PRINT
 1
-
 *** VIB
 ** POTENTIAL
 * TYPE

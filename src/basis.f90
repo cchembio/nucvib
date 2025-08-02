@@ -336,7 +336,7 @@ SUBROUTINE autobasis(nD,nc,c,p,mpot,w,y,q,its,conv,efakt,iprt)
   double precision, intent(in) :: y(nd)
   double precision, intent(in) :: q(nd,nd)
   integer,          intent(in) :: its
-  double precision, intent(in) :: conv
+  integer,          intent(in) :: conv
   double precision, intent(in) :: efakt
   integer,          intent(in) :: iprt
 
@@ -364,6 +364,8 @@ SUBROUTINE autobasis(nD,nc,c,p,mpot,w,y,q,its,conv,efakt,iprt)
   wi=0.d0
   yi=0.d0
   qi=0.d0
+  nfu_opt=0
+  mpu_opt=0
   do id=1,nd
     call autosolve_1Dpot_count(nD,iD,nci)
     allocate(ci(nci),ip(1,nci))
@@ -374,11 +376,12 @@ SUBROUTINE autobasis(nD,nc,c,p,mpot,w,y,q,its,conv,efakt,iprt)
       allocate(bas(1,nbas))
       call build_basis1D(1,nbas,nfi,bas)
       call init_hamiltonian(nbas,0,0)
-      call make_gauss(1,nfi+1,mpi,0)
+      call make_gauss(1,nbas,mpi,0)
       call fbr_gauss_Hmat_nD(1,wi(1),yi(1),qi(1,1),mpi,HOn,XQn,XJn,nbas,bas,0)
       call init_eigval(nbas,its,0)
       call diagonalize(nbas,Hmat,its,ev,xk,1)
       call autosolve_convergence(its,thr_conv,efakt,nbas,ev,de,evr,iconv)
+      !     write(6,*) ev,de
       deallocate(bas)
       call reset_gauss()
       call reset_hamiltonian()
@@ -404,7 +407,7 @@ subroutine autosolve_head(imethod,its,conv,thr_conv)
 
   integer,           intent(in) :: imethod
   integer,           intent(in) :: its
-  double precision,  intent(in) :: conv
+  integer,           intent(in) :: conv
   double precision, intent(out) :: thr_conv
 
   character(len=2) :: cnum
@@ -427,13 +430,13 @@ subroutine autosolve_head(imethod,its,conv,thr_conv)
   ! initialize some stuff
   write(6,'(/1x,"TARGET STATE:")',advance='NO')
   select case (its)
-    case(1)
-      write(6,'(" GROUND STATE")')
-    case(2)
-      write(6,'(" FUNDAMENTAL ")')
-    case default
-      write(cnum,'(I2)') its-2
-      write(6,'(1x,A,". OVERTONE")') trim(adjustl(cnum))
+  case(1)
+    write(6,'(" GROUND STATE")')
+  case(2)
+    write(6,'(" FUNDAMENTAL ")')
+  case default
+    write(cnum,'(I2)') its-2
+    write(6,'(1x,A,". OVERTONE")') trim(adjustl(cnum))
   end select
   thr_conv=10.d0**(-conv)
   write(6,'(1x," CONVERGENCE:",F8.2)') thr_conv
@@ -506,29 +509,29 @@ subroutine autosolve_1Dpot_extract(nd,id,nci)
 
 end subroutine
 
-subroutine autobasis_iter_start(nd,w,y,q,it,conv,id,wi,yi,qi,iter,nf,de,evr)
+subroutine autobasis_iter_start(nd,w,y,q,its,thr_conv,id,wi,yi,qi,iter,nf,de,evr)
 
   implicit none
 
-  integer,          intent(in)  :: nd
-  double precision, intent(in)  :: w(nd)
-  double precision, intent(in)  :: y(nd)
-  double precision, intent(in)  :: q(nd,nd)
-  integer,          intent(in)  :: it
-  double precision, intent(in)  :: conv
-  integer,          intent(in)  :: id
-  double precision, intent(out) :: wi,yi,qi
-  integer,          intent(out) :: iter
-  integer,          intent(out) :: nf
-  double precision, intent(out) :: de(it)
-  double precision, intent(out) :: evr(it)
+  integer,          intent(in)    :: nd
+  double precision, intent(in)    :: w(nd)
+  double precision, intent(in)    :: y(nd)
+  double precision, intent(in)    :: q(nd,nd)
+  integer,          intent(in)    :: its
+  double precision, intent(in)    :: thr_conv
+  integer,          intent(in)    :: id
+  double precision, intent(inout) :: wi,yi,qi
+  integer,          intent(inout) :: iter
+  integer,          intent(inout) :: nf
+  double precision, intent(inout) :: de(its)
+  double precision, intent(inout) :: evr(its)
 
   wi=w(id)
   yi=y(id)
   qi=q(id,id)
   iter=0
-  nf=it+1-1
-  de=10*conv
+  nf=its+1-1
+  de=10*thr_conv
   evr=0.d0
   return
 
@@ -541,15 +544,16 @@ subroutine autobasis_iter_step(nD,iD,isym,iter,nfi,nfu,mpi,mpu,mpot,nbas)
   integer, intent(in)  :: nD,iD
   integer, intent(in)  :: isym
   integer, intent(in)  :: mpot
-  integer, intent(out) :: iter
-  integer, intent(out) :: nfi,nfu(nD)
-  integer, intent(out) :: mpi,mpu(nD)
-  integer, intent(out) :: nbas
+  integer, intent(inout) :: iter
+  integer, intent(inout) :: nfi,nfu(nD)
+  integer, intent(inout) :: mpi,mpu(nD)
+  integer, intent(inout) :: nbas
 
   iter=iter+1
   nfi=nfi+1+(1-isym)
   nfu(iD)=nfi
-  mpi=0.5*(2*nfi+mpot)+1 
+  mpi=nint(0.5*(2*nfi+mpot+1))
+  if(mod(mpi,2).eq.0) mpi=mpi+1 
   mpu(iD)=mpi
   nbas=nfi+1
   return

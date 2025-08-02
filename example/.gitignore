@@ -1,0 +1,16 @@
+# ignore the outputs in the examples
+H2Odimer/*
+!H2Odimer/pot.dat
+!H2Odimer/nuc.inp
+H3O2m/*
+!H3O2/pot.datm
+!H3O2/nuc.inpm
+H2O_Benzol/*
+!H2O_Benzol/pot.dat
+!H2O_Benzol/nuc.inp
+HNC/*
+!HNC/pot.dat
+!HNC/nuc.inp
+MeOH/*
+!MeOH/pot.dat
+!MeOH/nuc.inp
