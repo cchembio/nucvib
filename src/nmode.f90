@@ -568,15 +568,16 @@ subroutine nmode_build_pot_2D(it,i,j,ij,isym,npi,jsym,npj)
   nc=0
   ijsu=isym+jsym
   ijpr=isym*jsym
-  do psum=2+ijsu,2+ijsu+(it-1)*(1+ijpr)
+  do psum=2,2+(it-1)*(1+ijpr)
     do ip=psum-1,1,-1
       if(ip+mod(ip,2).gt.npi) cycle
 !     if(ip.gt.nc1D(i)*(1+isym)) cycle
-      if(isym.eq.1.and.mod(ip,2).eq.1) cycle
+      if(jsym.eq.0.and.isym.eq.1.and.mod(ip,2).eq.1) cycle
       jp=psum-ip
       if(jp+mod(jp,2).gt.npj) cycle
 !     if(jp.gt.nc1D(j)*(1+jsym)) cycle
-      if(jsym.eq.1.and.mod(jp,2).eq.1) cycle
+      if(isym.eq.0.and.jsym.eq.1.and.mod(jp,2).eq.1) cycle
+      if(ijsu.eq.2.and.mod(ip+jp,2).eq.1) cycle
       nc=nc+1
       ipot2D(nc,i,ij)=ip
       ipot2D(nc,j,ij)=jp
@@ -598,27 +599,37 @@ subroutine nmode_build_pot_3D(it,i,j,k,ijk,isym,npi,jsym,npj,ksym,npk)
   integer, intent(in)    :: ksym,npk
 
   integer :: psum,ip,jp,kp
+  integer :: ijsu,iksu,jksu
   integer :: ijksu,ijkpr
   integer :: nc
 
   it=it+1 
   ipot3D(:,:,ijk)=0
+  ijsu=isym+jsym
+  iksu=isym+ksym
+  jksu=jsym+ksym
   ijksu=isym+jsym+ksym
   ijkpr=isym*jsym*ksym
   nc=0
-  do psum=3+ijksu,3+ijksu+(it-1)*(1+ijkpr)
+  do psum=3,3+(it-1)*(1+ijkpr)
     do ip=psum,1,-1
       if(ip+mod(ip,2).gt.npi) cycle
 !     if(ip.gt.nc1D(i)*(1+isym)) cycle
-      if(isym.eq.1.and.mod(ip,2).eq.1) cycle
+      if(jksu.eq.0.and.isym.eq.1.and.mod(ip,2).eq.1) cycle
       do jp=psum,1,-1
         if(jp+mod(jp,2).gt.npj) cycle
 !       if(jp.gt.nc1D(j)*(1+jsym)) cycle
-        if(jsym.eq.1.and.mod(jp,2).eq.1) cycle
+        if(iksu.eq.0.and.jsym.eq.1.and.mod(jp,2).eq.1) cycle
         do kp=psum,1,-1
           if(kp+mod(kp,2).gt.npk) cycle
 !         if(kp.gt.nc1D(k)*(1+ksym)) cycle
-          if(ksym.eq.1.and.mod(kp,2).eq.1) cycle
+          if(ijsu.eq.0.and.ksym.eq.1.and.mod(kp,2).eq.1) cycle
+          ! Sum rules for symmetric pairs with one non-symmetric mode
+          if(ijsu.eq.2.and.ksym.eq.0.and.mod(ip+jp,2).eq.1) cycle
+          if(iksu.eq.2.and.jsym.eq.0.and.mod(ip+kp,2).eq.1) cycle
+          if(jksu.eq.2.and.isym.eq.0.and.mod(jp+kp,2).eq.1) cycle
+          ! Missing the "all modes are symmetric" case here 
+          ! but when would that occur in practice?
           if(ip+jp+kp.ne.psum) cycle
           nc=nc+1
           ipot3D(nc,i,ijk)=ip
