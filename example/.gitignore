@@ -14,3 +14,10 @@ HNC/*
 MeOH/*
 !MeOH/pot.dat
 !MeOH/nuc.inp
+FAH-H2O/*
+!FAH-H2O/pot.dat
+!FAH-H2O/nuc.inp
+FHFm/*
+!FHFm/pot.dat
+!FHFm/nuc.inp
+

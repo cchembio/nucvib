@@ -121,7 +121,7 @@ contains
     do iz = 1, 2
       write(6,'(1x,A1)',advance='NO') cpm(iz)
       do iD = 1, nD
-        write(6,'(I4,6x)',advance='NO') nfit(iz,iD)
+        write(6,'(3x,I4,3x)',advance='NO') nfit(iz,iD)
       enddo
       write(6,*)
     enddo

@@ -6,10 +6,10 @@ module mod_fitting
   double precision, PARAMETER :: thr_dchi_1D=1.d-13
   double precision, PARAMETER ::  thr_chi_2D=1.d-10
   double precision, PARAMETER :: thr_dchi_2D=1.d-11
-  double precision, PARAMETER ::  thr_chi_3D=1.d-9 
-  double precision, PARAMETER :: thr_dchi_3D=1.d-10
-  integer,          PARAMETER ::     maxit1D=20
-  integer,          PARAMETER ::     maxit2D=20
+  double precision, PARAMETER ::  thr_chi_3D=1.d-10
+  double precision, PARAMETER :: thr_dchi_3D=1.d-11
+  integer,          PARAMETER ::     maxit1D=30
+  integer,          PARAMETER ::     maxit2D=25
   integer,          PARAMETER ::     maxit3D=20
 
 contains
@@ -322,12 +322,15 @@ subroutine fit_print_results(nD,nko,isurf,npi,np,nc,cv,ipot,ncm,koord,e,ef,w,sig
 
   character(len=5), dimension(2) :: cstep=(/'TEST ','TRAIN'/)
 
-  integer :: ic,iko,iw,ip,jp,kp
+  integer :: ic,jc,iko,iw,ip,jp,kp
 
   if(info.eq.0) return
   write(6,'(/1x,"FITTED POTENTIAL",//2x,"TERM",4x,"COEFF",7x,"  I  J  K",/1x,31("-"))')
+  jc=0
   do ic=1,nc
-    write(6,'(2x,I4,F16.12,3I3)') ic,cv(ic),(ipot(ic,iko),iko=1,nko)
+!   if(abs(cv(ic)).lt.1.d-10) cycle
+    jc=jc+1
+    write(6,'(2x,I4,F16.12,3I3)') jc,cv(ic),(ipot(ic,iko),iko=1,nko)
   enddo
   write(6,*)
   !
@@ -383,7 +386,7 @@ subroutine fit_print_final_results(nko,np,nc,cv,ipot,coord,e,ef,w,sig_all,sig_tr
   character(len=5), dimension(2) :: cstep=(/'TEST ','TRAIN'/)
 
   integer :: npx
-  integer :: ip,ic,iko
+  integer :: ip,ic,jc,iko
   double precision :: sig_all_rel
   double precision :: sig_train_rel
   double precision :: sig_test_rel
@@ -400,8 +403,11 @@ subroutine fit_print_final_results(nko,np,nc,cv,ipot,coord,e,ef,w,sig_all,sig_tr
           np,npx,dble(npx)/dble(np)*100.d0
   !
   write(6,'(/1x,"FITTED POTENTIAL",//2x,"TERM",4x,"COEFF",7x,"  I  J  K",/1x,31("-"))')
+  jc=0
   do ic=1,nc
-    write(6,'(2x,I4,F16.12,3I3)') ic,cv(ic),(ipot(ic,iko),iko=1,nko)
+!   if(abs(cv(ic)).lt.1.d-10) cycle
+    jc=jc+1
+    write(6,'(2x,I4,F16.12,3I3)') jc,cv(ic),(ipot(ic,iko),iko=1,nko)
   enddo
   write(6,*)
   !

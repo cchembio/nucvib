@@ -248,6 +248,7 @@ contains
     mem_tot=mem_tot+mem_loc
     call memory_format(mem_tot)
     write(6,'(1x,"  TOTAL MEMORY: ",F7.2,1x,A2)') mem_frm,cmem_un(ikMGT)
+    call flush(6)
     mem_loc=0.d0
 
   end subroutine

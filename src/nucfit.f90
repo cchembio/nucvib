@@ -2,15 +2,14 @@ program NucFit
 
   use mod_version
   use mod_tools
+  use mod_conversion
+  use mod_symmetry
   use mod_nmode
   use mod_sampling
   use mod_fitting
   use mod_holes
   
   implicit none
-
-  double precision, parameter :: facte=219474.63137054d0
-  double precision, PARAMETER :: FACTM=1822.888484
 
   logical :: lautofit,lonly_nmode
 
@@ -37,7 +36,6 @@ program NucFit
   integer :: info
   integer :: icut
   integer, allocatable, dimension(:)   :: ncl
-  integer, allocatable, dimension(:)   :: sym
   integer, allocatable, dimension(:,:) :: ipot
 
   double precision :: sig,dsig,chi,dchi
@@ -136,7 +134,7 @@ program NucFit
     enddo
     if(w(ip).eq.0.d0) w(ip)=1.d0
   enddo
-  call nmode_transform(nko,np,scalko,sym,koord,en,w,icut,ecut)
+  call nmode_transform(nko,np,scalko,koord,en,w,icut,ecut)
   if(lonly_nmode) stop
   call nmode_init_1D_pots(nko,i)
   call build_fine_grid_1D(nko)
@@ -151,7 +149,7 @@ program NucFit
         call nmode_build_pot_1D(miciter,i,sym(iko),npi)
         call fit_pot_1D(i,nko,np,koord,eni,ef,wi,sig,dsig,chi,dchi,facte)
         call fit_chk_conv(1,i,miciter,chi,dchi,micconv)
-        if(nc1D(i).eq.(npi-1)/(sym(iko)+1)) micconv=4
+        if(nc1D(i).eq.(npi-1)/(merge(1,2,sym(iko).eq.1))) micconv=4
         if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npi,nc1D(i), &
                                                                     sig,dsig,chi,dchi,crit,macconv,info)
       enddo
@@ -179,6 +177,7 @@ program NucFit
             call nmode_build_pot_2D(miciter,iko,jko,ij,sym(iko),npi,sym(jko),npj)
             call fit_pot_2D(ij,nko,np,koord,eni,ef,wi,sig,dsig,chi,dchi,facte)
             call fit_chk_conv(2,ij,miciter,chi,dchi,micconv)
+            if(maxpsum.eq.2*min(npi,npj)) micconv=4
             if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc2D(ij),sig, &
                                                                         dsig,chi,dchi,crit,macconv,info)
           enddo
@@ -210,6 +209,7 @@ program NucFit
               call nmode_build_pot_3D(miciter,iko,jko,kko,ijk,sym(iko),npi,sym(jko),npj,sym(kko),npk)
               call fit_pot_3D(ijk,nko,np,koord,eni,ef,wi,sig,dsig,chi,dchi,facte)
               call fit_chk_conv(3,ijk,miciter,chi,dchi,micconv)
+              if(maxpsum.eq.3*min(npi,min(npj,npk))) micconv=4
               if(info.ge.2.and.micconv.eq.0) call sampling_iter_fit_print(maciter,miciter,npiter,nc3D(ijk), &
                                                                           sig,dsig,chi,dchi,crit,macconv,info)
             enddo

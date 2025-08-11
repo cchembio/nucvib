@@ -47,19 +47,22 @@ module mod_nmode
   double precision, allocatable, dimension(:,:) :: V3D_fine
   double precision, allocatable, dimension(:,:) :: crit
 
+  integer :: maxpsum
+
   integer                                       :: ncnd
   integer, allocatable, dimension(:,:)          :: ipotnD
   double precision, allocatable, dimension(:)   :: coeffnD
 
 contains
 
-subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
+subroutine nmode_transform(nko,np,scalko,coord,en,w,icut,ecut)
+
+  use mod_symmetry
 
   implicit none
 
   integer,          intent(in)    :: nko,np,icut
   double precision, intent(in)    :: scalko(nko)
-  integer,          intent(inout) :: sym(nko)
   double precision, intent(in)    :: coord(nko,np)
   double precision, intent(in)    :: en(np)
   double precision, intent(inout) :: w(np)
@@ -103,6 +106,7 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   allocate(n1D(nko))
   allocate(min1D(nko))
   allocate(max1D(nko,2))
+  allocate(degen(nko,nko))
   ! determine steplengths
   allocate(step(nko))
   step=0.d0
@@ -201,6 +205,8 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
   if(ip.ne.0) then
     write(6,'(1x,"***** SYM: ",3(3x,I3,4x)," !!!SYMMETRY ADJUSTED!!!")') newsym
     sym=newsym
+  else
+    write(6,'(1x,"***** SYM: ",3(3x,I3,4x))') sym
   endif
   ! 1D potential conversion
   write(6,'(/1x,"- 1D potentials"/)')
@@ -237,6 +243,19 @@ subroutine nmode_transform(nko,np,scalko,sym,coord,en,w,icut,ecut)
     write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') i,i,n1D(i)-1,jp-1
   enddo
   close(11)
+  ! Check for degeneracy
+  degen=0
+  do iko=1,nko-1
+    do jko=iko+1,nko
+      if(.not.any(V1D(:,iko).ne.V1D(:,jko))) then
+        degen(iko,jko)=1 
+        degen(jko,iko)=1
+      endif
+    enddo
+  enddo
+! write(6,'(/1x,"*** DEGEN: ",3(3x,I3,4x))') ((degen(jko,iko),jko=iko+1,nko),iko=1,nko-1)
+  ! We can now construct the "practical" multiplication table
+  call build_mult_tab()
   open(unit=11,file='2D.pot',status='REPLACE')
   write(6,'(/1x,"- 2D potentials"/)')
   write(6,'(1x,"*** DIFFERENCE POTENTIAL DUMPED TO: 2D.pot"/)')
@@ -515,6 +534,7 @@ subroutine nmode_print_PES(nko)
 
   open(unit=iunit,file='nmode.pot',status='REPLACE')
   do icnd=1,ncnd
+    if(abs(coeffnd(icnd)).lt.1.d-10) cycle
     write(iunit,'(F20.15)',advance='NO') coeffnd(icnd) 
     do iko=1,nko
       write(iunit,'(I3)',advance='NO') ipotnd(icnd,iko)
@@ -528,22 +548,39 @@ end subroutine
 
 subroutine nmode_build_pot_1D(it,i,isym,npi)
 
+  use mod_symmetry, only: sym_product_1D
+
   implicit none
 
   integer, intent(inout) :: it
   integer, intent(in)    :: i
   integer, intent(in)    :: isym,npi
 
-  integer :: psum
-  integer :: nc
+  integer :: p,psum,psumr
+  integer :: ip
+  integer :: j,k
+  integer :: nc,ncr,icnt
 
   it=it+1
   ipot1D(:,:,i)=0
+  psum=2
+  p=1
+  if(isym.ne.1) p=2
   nc=0
-  do psum=1+isym,2+(1+isym)*(it-1),1+isym
-    nc=nc+1
-    ipot1D(nc,i,i)=psum
+  psumr=0
+  icnt=0
+  do 
+    ncr=nc
+    do ip=psumr+1,psum
+      if(sym_product_1D(isym,ip).ne.1) cycle
+      nc=nc+1
+      ipot1D(nc,i,i)=ip
+    enddo
+    if(nc.ne.ncr) icnt=icnt+1
+    if(icnt.eq.it) exit
     if(psum.eq.npi-1) exit
+    psumr=psum
+    psum=psum+p
   enddo
   nc1D(i)=nc
   return
@@ -552,6 +589,8 @@ end subroutine
 
 subroutine nmode_build_pot_2D(it,i,j,ij,isym,npi,jsym,npj)
 
+  use mod_symmetry, only: degen,mult,sym_product_2D
+
   implicit none
 
   integer, intent(inout) :: it
@@ -559,36 +598,46 @@ subroutine nmode_build_pot_2D(it,i,j,ij,isym,npi,jsym,npj)
   integer, intent(in)    :: isym,npi
   integer, intent(in)    :: jsym,npj
 
-  integer :: psum,ip,jp
-  integer :: ijsu,ijpr
-  integer :: nc
+  integer :: psum
+  integer :: ip,jp
+  integer :: nc,ncr,icnt
   
   it=it+1 
   ipot2D(:,:,ij)=0
   nc=0
-  ijsu=isym+jsym
-  ijpr=isym*jsym
-  do psum=2,2+(it-1)*(1+ijpr)
+  psum=2
+! if(degen(i,j).eq.1) then
+!   psum=psum+2
+! else if(min(isym,jsym).ne.1) then
+!   psum=psum+1
+! endif
+  nc=0
+  icnt=0
+  do
+    ncr=nc
     do ip=psum-1,1,-1
       if(ip+mod(ip,2).gt.npi) cycle
-!     if(ip.gt.nc1D(i)*(1+isym)) cycle
-      if(jsym.eq.0.and.isym.eq.1.and.mod(ip,2).eq.1) cycle
       jp=psum-ip
       if(jp+mod(jp,2).gt.npj) cycle
-!     if(jp.gt.nc1D(j)*(1+jsym)) cycle
-      if(isym.eq.0.and.jsym.eq.1.and.mod(jp,2).eq.1) cycle
-      if(ijsu.eq.2.and.mod(ip+jp,2).eq.1) cycle
+      if(sym_product_2D(isym,ip,jsym,jp).ne.1) cycle
       nc=nc+1
       ipot2D(nc,i,ij)=ip
       ipot2D(nc,j,ij)=jp
     enddo
+    if(nc.ne.ncr) icnt=icnt+1
+    if(icnt.eq.it) exit
+    if(psum.eq.2*min(npi,npj)) exit
+    psum=psum+1
   enddo
   nc2D(ij)=nc
+  maxpsum=psum
   return
 
 end subroutine
 
 subroutine nmode_build_pot_3D(it,i,j,k,ijk,isym,npi,jsym,npj,ksym,npk)
+
+  use mod_symmetry, only: degen,sym_product_3D
 
   implicit none
 
@@ -598,38 +647,40 @@ subroutine nmode_build_pot_3D(it,i,j,k,ijk,isym,npi,jsym,npj,ksym,npk)
   integer, intent(in)    :: jsym,npj
   integer, intent(in)    :: ksym,npk
 
-  integer :: psum,ip,jp,kp
-  integer :: ijsu,iksu,jksu
-  integer :: ijksu,ijkpr
-  integer :: nc
+  integer :: ijksu
+  integer :: psum
+  integer :: ip,jp,kp
+  integer :: nc,ncr,icnt
 
   it=it+1 
   ipot3D(:,:,ijk)=0
-  ijsu=isym+jsym
-  iksu=isym+ksym
-  jksu=jsym+ksym
   ijksu=isym+jsym+ksym
-  ijkpr=isym*jsym*ksym
+  psum=3
+! if(sum(degen)/2.eq.1) psum=psum+2
+! if(ijksu.eq.6) psum=6
   nc=0
-  do psum=3,3+(it-1)*(1+ijkpr)
+  icnt=0
+  do 
+    ncr=nc
     do ip=psum,1,-1
       if(ip+mod(ip,2).gt.npi) cycle
 !     if(ip.gt.nc1D(i)*(1+isym)) cycle
-      if(jksu.eq.0.and.isym.eq.1.and.mod(ip,2).eq.1) cycle
+!     if(jksu.eq.0.and.isym.eq.1.and.mod(ip,2).eq.1) cycle
       do jp=psum,1,-1
         if(jp+mod(jp,2).gt.npj) cycle
 !       if(jp.gt.nc1D(j)*(1+jsym)) cycle
-        if(iksu.eq.0.and.jsym.eq.1.and.mod(jp,2).eq.1) cycle
+!       if(iksu.eq.0.and.jsym.eq.1.and.mod(jp,2).eq.1) cycle
         do kp=psum,1,-1
           if(kp+mod(kp,2).gt.npk) cycle
 !         if(kp.gt.nc1D(k)*(1+ksym)) cycle
-          if(ijsu.eq.0.and.ksym.eq.1.and.mod(kp,2).eq.1) cycle
+!         if(ijsu.eq.0.and.ksym.eq.1.and.mod(kp,2).eq.1) cycle
           ! Sum rules for symmetric pairs with one non-symmetric mode
-          if(ijsu.eq.2.and.ksym.eq.0.and.mod(ip+jp,2).eq.1) cycle
-          if(iksu.eq.2.and.jsym.eq.0.and.mod(ip+kp,2).eq.1) cycle
-          if(jksu.eq.2.and.isym.eq.0.and.mod(jp+kp,2).eq.1) cycle
+!         if(ijsu.eq.2.and.ksym.eq.0.and.mod(ip+jp,2).eq.1) cycle
+!         if(iksu.eq.2.and.jsym.eq.0.and.mod(ip+kp,2).eq.1) cycle
+!         if(jksu.eq.2.and.isym.eq.0.and.mod(jp+kp,2).eq.1) cycle
           ! Missing the "all modes are symmetric" case here 
-          ! but when would that occur in practice?
+          ! but when would that occur in practice --> FHF-
+          if(sym_product_3D(isym,ip,jsym,jp,ksym,kp).ne.1) cycle
           if(ip+jp+kp.ne.psum) cycle
           nc=nc+1
           ipot3D(nc,i,ijk)=ip
@@ -638,8 +689,13 @@ subroutine nmode_build_pot_3D(it,i,j,k,ijk,isym,npi,jsym,npj,ksym,npk)
         enddo
       enddo
     enddo
+    if(nc.ne.ncr) icnt=icnt+1
+    if(icnt.eq.it) exit
+    if(psum.eq.3*min(npi,min(npj,npk)))exit
+    psum=psum+1
   enddo
   nc3D(ijk)=nc
+  maxpsum=psum
   return
 
 end subroutine
