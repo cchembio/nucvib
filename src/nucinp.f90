@@ -544,7 +544,6 @@ contains
         write(ounit,'(F10.6)',advance='NO') coord(iD,iP)
       end do
       write(ounit,'(F16.10,F10.4)') v(iP),1.0d0
-      if(mod(ip,200).eq.0) call FLUSH(unit=ounit)
     enddo
     close(unit=ounit)
 

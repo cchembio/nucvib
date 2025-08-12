@@ -49,7 +49,7 @@ fi
 # --- Set FCFLAGS ---
 if [ -z "${FCFLAGS:-}" ]; then
   case "$FC" in
-    ifort) FCFLAGS="-O2" ;;
+    ifort) FCFLAGS="-O2 -qopenmp" ;;
     gfortran) FCFLAGS="-O2 -fopenmp" ;;
     flang) FCFLAGS="-O2" ;;
     nvfortran|pgfortran) FCFLAGS="-O2 -mp" ;;
@@ -114,7 +114,6 @@ FC="$FC"
 FCFLAGS="$FCFLAGS"
 LIBS="$LIBS"
 GITREF="$GITREF"
-PREFIX="$PREFIX"
 DEBUGFLAGS="$DEBUGFLAGS"
 INCLUDE="$INCLUDE"
 MODULE="$MODULE"

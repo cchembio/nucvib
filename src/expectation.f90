@@ -65,7 +65,6 @@ end subroutine
 
 subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
 
-  use mod_tools, only: status_bar
   use mod_exp_dat
   use mod_fbr_dat, only: maxnfu,maxmpu
 
