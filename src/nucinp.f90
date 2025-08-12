@@ -9,6 +9,7 @@ program NucInp
 
   character(len=:), allocatable :: cfile
   character(len=:), allocatable :: cstep
+  character(len=:), allocatable :: crootd
   character(len=200) :: cbuf
   integer :: iloc_block
   integer :: istat
@@ -66,6 +67,7 @@ program NucInp
   call initialize()
   call get_arg(1,cfile)
   call get_arg(2,cstep)
+  call get_arg(3,crootd)
   open(unit=iunit,file=cfile,status='OLD')
   call find_line('*** TITEL',iloc_block,istat)
   call set_titel(istat)
@@ -477,11 +479,11 @@ contains
    
     ihead_loc=ihead 
     ! here we open a file named cpotdat and read its content 
-    ! as out PES data 
+    ! as our PES data 
     read(iunit,'(A200)') cbuf
-    datlen=len_trim(cbuf)
+    datlen=len_trim(cbuf)+len_trim(crootd)+1
     allocate(character(len=datlen) :: cpotdat)
-    cpotdat=trim(cbuf)
+    write(cpotdat,'(A,"/",A)') trim(crootd),trim(cbuf)
     open(newunit=iun_pot,file=cpotdat,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTDATA: ",cpotdat

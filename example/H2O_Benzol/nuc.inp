@@ -1,15 +1,17 @@
 *** TITEL
-MeOH OH prot density 3D
+H2O-Benzol prot density 3D
+
 *** FIT
 ** POTENTIAL
 * POTDATA
-/home/bschroeder/NucVib/example/H2O_Benzol/pot.dat
+pot.dat
 ** SYMMETRY
 0 0 0
 ** SCALING
 1. 1. 1.
 ** PRINT
 1
+
 *** VIB
 ** POTENTIAL
 * TYPE

@@ -4,7 +4,7 @@ MeOH OH prot density 3D
 *** FIT
 ** POTENTIAL
 * POTDATA
-/home/bschroeder/NucVib/example/MeOH/pot.dat
+pot.dat
 ** SYMMETRY
 0 0 0
 ** SCALING

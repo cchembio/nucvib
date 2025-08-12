@@ -177,8 +177,7 @@ else
 fi
 
 log "Step 1: Running nucinp.x in mode 1"
-"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 1
-log "Current files: `ls -ltr`"
+"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 1 "$ROOTDIR"
 
 FIT_INPUT="fit.inp"
 FIT_OUT="fit.out"
@@ -190,8 +189,7 @@ else
 fi
 
 log "Step 3: Running nucinp.x in mode 2"
-"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2
-log "Current files: `ls -ltr`"
+"$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2 "$ROOTDIR"
 
 VIB_INPUT="vib.inp"
 VIB_OUT="vib.out"

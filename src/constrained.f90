@@ -274,6 +274,24 @@ contains
 
     integer :: iD,iz
 
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 2*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,'(/2x,a)') 'Comparison of unconstrained and constrained potentials' 
+    write(6,'(1x,10x)',advance='NO')
+    do iD = 1, nD
+      write(6,'("        V(q",I1,")       ")',advance='NO') iD
+    enddo
+    write(6,'(/1x,"       q  ")',advance='NO')
+    do iD = 1, nD
+      write(6,'("  unconstr","    constr")',advance='NO')
+    enddo
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 2*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,*)
     q = 0.0d0
     call vmult(nD,q,ylam,xq)
     call convert_q2xyz(nD,qco,xq,coord)
@@ -300,24 +318,6 @@ contains
     end do
     ! now lets contrast V(q) and Vc(q)
     qval = qmin - dq
-    write(6,'(/1x)',advance='NO')
-    do iD = 1, 2*nD+1
-      write(6,'(10("-"))',advance='NO')
-    enddo
-    write(6,'(/2x,a)') 'Comparison of unconstrained and constrained potentials' 
-    write(6,'(1x,10x)',advance='NO')
-    do iD = 1, nD
-      write(6,'("        V(q",I1,")       ")',advance='NO') iD
-    enddo
-    write(6,'(/1x,"       q  ")',advance='NO')
-    do iD = 1, nD
-      write(6,'("  unconstr","    constr")',advance='NO')
-    enddo
-    write(6,'(/1x)',advance='NO')
-    do iD = 1, 2*nD+1
-      write(6,'(10("-"))',advance='NO')
-    enddo
-    write(6,*)
     do 
       qval = qval + dq
       if(qval.gt.qmax) exit
