@@ -131,8 +131,10 @@ sed -e "s|@FC@|$FC|g" \
     Makefile.in > Makefile
 
 # --- Generate bin/nucvib wrapper with hardcoded prefix ---
-mkdir -p bin
-sed -e "s|@PREFIX@|$PREFIX|g" bin/nucvib.in > bin/nucvib
+echo "Generating wrapper..."
+sed -e "s|@PREFIX@|$PREFIX|g" \
+    -e "s|@GITREF@|$GITREF|g" \
+    bin/nucvib.in > bin/nucvib
 chmod +x bin/nucvib
 
 chmod +x Makefile

@@ -481,9 +481,16 @@ contains
     ! here we open a file named cpotdat and read its content 
     ! as our PES data 
     read(iunit,'(A200)') cbuf
-    datlen=len_trim(cbuf)+len_trim(crootd)+1
+    datlen=len_trim(cbuf)
     allocate(character(len=datlen) :: cpotdat)
-    write(cpotdat,'(A,"/",A)') trim(crootd),trim(cbuf)
+    cpotdat=trim(cbuf)
+    ! check if cpotdat is an absolute path
+    if(cpotdat(1:1).ne."/") then
+      deallocate(cpotdat)
+      datlen=len_trim(cbuf)+len_trim(crootd)+1
+      allocate(character(len=datlen) :: cpotdat)
+      write(cpotdat,'(A,"/",A)') trim(crootd),trim(cbuf)
+    endif
     open(newunit=iun_pot,file=cpotdat,status='OLD',iostat=istat)
     if(istat.ne.0) then
       write(0,'(1x,A,A)') "!!! ERROR !!! Could not open POTDATA: ",cpotdat

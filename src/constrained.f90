@@ -198,7 +198,7 @@ contains
       write(6,'(f12.6)',advance='NO') r0(iD)
     enddo
     write(6,*) 
-    call constrained_potential(nD,f,ylam,qco)
+    call constrained_potential(nD,qref,f,ylam,qco)
 
   end subroutine 
 
@@ -254,51 +254,40 @@ contains
 
   end subroutine
     
-  subroutine constrained_potential(nD,fq,ylam,qco)
+  subroutine constrained_potential(nD,qr,fq,ylam,qco)
 
     use mod_vibctrl,    only: efakt
     use mod_conversion, only: facte
     
     implicit none 
 
+    double precision, parameter  :: eps=1.0d-8
+    double precision, parameter  :: dq=0.05d0
+    integer,          parameter  :: itmax=100
+
     integer,          intent(in) :: nD
+    double precision, intent(in) :: qr(nD)
     double precision, intent(in) :: fq(nD)
     double precision, intent(in) :: ylam(nD)
     double precision, intent(in) :: qco(nD,nD)
 
-    double precision :: q(nD),xq(nD)
+    double precision :: q(nD),xq(nD),qm(nD)
     double precision :: coord(nD)
     double precision :: qlim(2,nD)
-    double precision :: qval,qmin,qmax,dq
-    double precision :: V,V0
+    double precision :: qval,qmin,qmax
+    double precision :: V,V0,Vm,Vr(nD)
+    double precision :: F(5)
+    double precision :: df,dfg
 
-    integer :: iD,iz
 
-    write(6,'(/1x)',advance='NO')
-    do iD = 1, 2*nD+1
-      write(6,'(10("-"))',advance='NO')
-    enddo
-    write(6,'(/2x,a)') 'Comparison of unconstrained and constrained potentials' 
-    write(6,'(1x,10x)',advance='NO')
-    do iD = 1, nD
-      write(6,'("        V(q",I1,")       ")',advance='NO') iD
-    enddo
-    write(6,'(/1x,"       q  ")',advance='NO')
-    do iD = 1, nD
-      write(6,'("  unconstr","    constr")',advance='NO')
-    enddo
-    write(6,'(/1x)',advance='NO')
-    do iD = 1, 2*nD+1
-      write(6,'(10("-"))',advance='NO')
-    enddo
-    write(6,*)
+    integer :: iD,iz,i
+
     q = 0.0d0
     call vmult(nD,q,ylam,xq)
     call convert_q2xyz(nD,qco,xq,coord)
     call eval_pot_poly(nD,coord,V0)
     ! now we do a search until we exceed 10,000 cm-1 along each q_i
     ! unconstrained
-    dq = 0.05d0
     qmin = 9.d9
     qmax = 0.d0
     do iD = 1, nD
@@ -316,7 +305,60 @@ contains
       if(minval(qlim(:,iD),1) < qmin) qmin = minval(qlim(:,iD),1)
       if(maxval(qlim(:,iD),1) > qmax) qmax = maxval(qlim(:,iD),1)
     end do
+    ! determine new Minimum of the effective potential
+    Vm=V0
+    qm=0.0d0
+    iz=0
+    write(*,'(/1x,a)') 'Effective minimum search ' 
+    do
+      dfg=0.0d0
+      do iD = 1, nD
+        q=qm
+        q(iD) = q(iD) - 2.d0*dq
+        do i = 1, 5
+          call vmult(nD,q,ylam,xq)
+          call convert_q2xyz(nD,qco,xq,coord)
+          call eval_pot_poly(nD,coord,F(i))
+          F(i) = F(i) - sum(fq*q) 
+          q(iD)=q(iD)+dq
+        enddo
+        dF = -0.5d0*dq*(F(1)-8.d0*F(2)+8.d0*F(4)-F(5)) / &
+                       (-F(1)+16.d0*F(2)-30.d0*F(3)+16.d0*F(4)-F(5))
+        dFg = dFg + abs(df)
+        qm(iD) = qm(iD) + dF
+      enddo
+      call vmult(nD,qm,ylam,xq)
+      call convert_q2xyz(nD,qco,xq,coord)
+      call eval_pot_poly(nD,coord,Vm)
+      Vm = Vm - sum(fq*qm) 
+      if(dfg.lt.eps) exit
+      iz = iz +1
+      if(iz.gt.itmax) call exit(1)
+    enddo
+    write(6,'(1x,I5)',advance='NO') iz
+    do iD = 1, nD
+      write(6,'(F12.6)',advance='NO') qm(iD)
+    enddo
+    write(6,'(F20.10,D20.10)') Vm,dfg
     ! now lets contrast V(q) and Vc(q)
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 3*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,'(/2x,a)') 'Comparison of unconstrained and constrained potentials' 
+    write(6,'(1x,10x)',advance='NO')
+    do iD = 1, nD
+      write(6,'("             V(q",I1,")            ")',advance='NO') iD
+    enddo
+    write(6,'(/1x,"       q  ")',advance='NO')
+    do iD = 1, nD
+      write(6,'("  unconstr"," constr-V0"," constr-Vm")',advance='NO')
+    enddo
+    write(6,'(/1x)',advance='NO')
+    do iD = 1, 3*nD+1
+      write(6,'(10("-"))',advance='NO')
+    enddo
+    write(6,*)
     qval = qmin - dq
     do 
       qval = qval + dq
@@ -324,7 +366,7 @@ contains
       write(6,'(1x,F10.2)',advance='NO') qval
       do iD = 1, nD
         if(qval.lt.qlim(1,iD) .or. qval.gt.qlim(2,iD)) then
-          write(6,'(2(7x,"-",2x))',advance='NO')
+          write(6,'(3(7x,"-",2x))',advance='NO')
           cycle
         endif
         q = 0.d0
@@ -335,11 +377,18 @@ contains
         write(6,'(F10.2)',advance='NO') (V-V0)*efakt
         V = V - fq(iD)*q(iD)
         write(6,'(F10.2)',advance='NO') (V-V0)*efakt
+        q = qm
+        q(iD) = q(iD) + qval
+        call vmult(nD,q,ylam,xq)
+        call convert_q2xyz(nD,qco,xq,coord)
+        call eval_pot_poly(nD,coord,V)
+        V = V - sum(fq*q)
+        write(6,'(F10.2)',advance='NO') (V-Vm)*efakt
       enddo 
       write(6,*)
     end do
     write(6,'(1x)',advance='NO')
-    do iD = 1, 2*nD+1
+    do iD = 1, 3*nD+1
       write(6,'(10("-"))',advance='NO')
     enddo
     write(6,*)

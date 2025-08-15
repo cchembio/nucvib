@@ -17,6 +17,13 @@ KEEP_SCRATCH=false
 NUCVIB_PREFIX="@PREFIX@"
 EXECDIR="$NUCVIB_PREFIX/bin"
 
+BACKUP_DIR=""
+if [[ "$BACKUP" == true ]]; then
+  i=1
+  while [[ -d "out_$i" ]]; do ((i++)); done
+  BACKUP_DIR="out_$i"
+fi
+
 print_help() {
   echo "This script wraps the NucVib program suite for vibrational analysis."
   echo "It manages scratch usage, backs up existing files, and collects outputs automatically."
@@ -52,12 +59,13 @@ cleanup() {
       echo "Run hostname: $(hostname)"
       echo "User: ${USER_REAL:-unknown}"
       echo "Input file: ${INPUT_FILE:-unknown}"
-      echo "Scratch directory: $RUNDIR"
-      echo "NucVib executable path: $EXECDIR"
       if [[ -n "${INPUT_FILE:-}" && -f "$INPUT_FILE" ]]; then
         echo -n "Input file SHA256: "
         sha256sum "$INPUT_FILE" | awk '{print $1}'
       fi
+      echo "Scratch directory: $RUNDIR"
+      echo "NucVib executable path: $EXECDIR"
+      echo "NucVib SHA1: @GITREF@"
       if [[ -n "${CONCAT_OUTPUT:-}" ]]; then
         echo "Concatenated output: $CONCAT_OUTPUT"
       fi
@@ -77,11 +85,15 @@ cleanup() {
       ulimit -a
     } > "$RUNDIR/runinfo.txt"
 
-    if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" ]]; then
-      cp "$RUNDIR/runinfo.txt" "$BACKUP_DIR/"
-    else
-      cp "$RUNDIR/runinfo.txt" "$ROOTDIR/"
+    if [[ "$BACKUP" == true && -n "${BACKUP_DIR:-}" && -f "${ROOTDIR}/runinfo.txt" ]]; then
+      if [[ ! -d "${ROOTDIR}/$BACKUP_DIR" ]]; then
+        mkdir "${ROOTDIR}/$BACKUP_DIR"
+        log "Backing up existing files to $BACKUP_DIR"
+      fi
+      cp "$ROOTDIR/runinfo.txt" "$BACKUP_DIR/"
+      log "Copied existing runinfo.txt to $BACKUP_DIR/"
     fi
+    cp "$RUNDIR/runinfo.txt" "$ROOTDIR/"
 
     if [[ "$KEEP_SCRATCH" == false ]]; then
       echo "Cleaning up scratch directory: $RUNDIR"
@@ -211,16 +223,6 @@ else
   cd "$ROOTDIR"
 fi
 
-BACKUP_DIR=""
-if [[ "$BACKUP" == true ]]; then
-  i=1
-  while [[ -d "out_$i" ]]; do ((i++)); done
-  BACKUP_DIR="out_$i"
-  mkdir "$BACKUP_DIR"
-  log "Backing up existing files to $BACKUP_DIR"
-  cp "$INPUT_FILE" "$BACKUP_DIR/"
-fi
-
 log "Copying results back to working directory..."
 
 for FILE in "$RUNDIR"/*; do
@@ -228,7 +230,14 @@ for FILE in "$RUNDIR"/*; do
   if [[ -n "$CONCAT_OUTPUT" && "$BASENAME" == "$(basename "$CONCAT_OUTPUT")" ]]; then
     continue
   fi
+  if [[ "$BASENAME" = "$INPUT_BASENAME" ]]; then
+    continue
+  fi
   if [[ "$BACKUP" == true && -f "$BASENAME" ]]; then
+    if [[ ! -d "$BACKUP_DIR" ]]; then
+      mkdir "$BACKUP_DIR"
+      log "Backing up existing files to $BACKUP_DIR"
+    fi
     cp "$BASENAME" "$BACKUP_DIR/"
     log "Copied existing $BASENAME to $BACKUP_DIR/"
   fi
