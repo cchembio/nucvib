@@ -20,4 +20,7 @@ FAH-H2O/*
 FHFm/*
 !FHFm/pot.dat
 !FHFm/nuc.inp
+AlH4/*
+!AlH4/pot.dat
+!AlH4/nuc.inp
 

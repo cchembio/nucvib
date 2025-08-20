@@ -328,6 +328,8 @@ SUBROUTINE autobasis(nD,nc,c,p,mpot,w,y,q,its,conv,efakt,iprt)
 
   implicit none
 
+  integer, parameter :: itmax=20
+
   integer,          intent(in) :: nd,nc
   double precision, intent(in) :: c(nc)
   integer,          intent(in) :: p(nd,nc)
@@ -381,11 +383,11 @@ SUBROUTINE autobasis(nD,nc,c,p,mpot,w,y,q,its,conv,efakt,iprt)
       call init_eigval(nbas,its,0)
       call diagonalize(nbas,Hmat,its,ev,xk,1)
       call autosolve_convergence(its,thr_conv,efakt,nbas,ev,de,evr,iconv)
-      !     write(6,*) ev,de
       deallocate(bas)
       call reset_gauss()
       call reset_hamiltonian()
       if(iconv.eq.1) exit
+      if(iter.eq.itmax) exit
       call reset_eigval()
       flush(6)
     enddo
@@ -528,7 +530,7 @@ subroutine autobasis_iter_start(nd,w,y,q,its,thr_conv,id,wi,yi,qi,iter,nf,de,evr
 
   wi=w(id)
   yi=y(id)
-  qi=q(id,id)
+  qi=maxval(q(:,id),1)
   iter=0
   nf=its+1-1
   de=10*thr_conv

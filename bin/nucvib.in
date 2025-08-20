@@ -9,6 +9,7 @@ ROOTDIR=`pwd`
 TDIR="${SCRATCH:-${TMPDIR:-/tmp}}"
 CONCAT_OUTPUT=""
 BACKUP=true
+ONLY_FIT=true
 INPUT_FILE=""
 COPY_ALL=false
 VERBOSE=false
@@ -200,6 +201,7 @@ else
   log "Step 2: Skipped (no $FIT_INPUT found)"
 fi
 
+if [[ "$ONLY_FIT" == false ]]; then
 log "Step 3: Running nucinp.x in mode 2"
 "$EXECDIR/nucinp.x" "$INPUT_BASENAME" 2 "$ROOTDIR"
 
@@ -207,6 +209,7 @@ VIB_INPUT="vib.inp"
 VIB_OUT="vib.out"
 log "Step 4: Running nucvib.x"
 "$EXECDIR/nucvib.x" < "$VIB_INPUT" > "$VIB_OUT"
+fi
 
 if [[ -n "$CONCAT_OUTPUT" ]]; then
   CONCAT_TMP="$(basename "$CONCAT_OUTPUT")"
