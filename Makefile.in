@@ -26,6 +26,7 @@ SUBF =  $(SRCDIR)version.f90 \
 SUBV =  $(SRCDIR)version.f90 \
         $(SRCDIR)conversion.f90 \
         $(SRCDIR)tools.f90 \
+        $(SRCDIR)parallel.f90 \
         $(SRCDIR)lapack_wrapper.f90 \
         $(SRCDIR)stringupcase.f90 \
         $(SRCDIR)atlab2charge.f90 \

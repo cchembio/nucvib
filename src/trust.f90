@@ -75,6 +75,7 @@ contains
 
      integer :: iD,iz,iP
      
+     if(allocated(nfit)) return ! quick exit if already done once... 
      allocate(nfit(2,nD))
      nfit=0
      do iD = 1, nD

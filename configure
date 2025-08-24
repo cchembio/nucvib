@@ -90,6 +90,12 @@ if [ -z "${LIBS:-}" ]; then
     if $FC $FCFLAGS -o conftest conftest.f90 $libs_try >/dev/null 2>&1; then
       LIBS="$libs_try"
       echo "Using LIBS: $LIBS"
+      case $libs_try in
+	-qmkl)      BLASTYPE="MKL" ;;
+	-mkl)       BLASTYPE="MKL" ;;
+	-lopenblas) BLASTYPE="OMP" ;;
+	*)          BLASTYPE="REF" ;; 
+      esac
       break
     fi
   done
@@ -113,6 +119,7 @@ cat > config.cache <<EOF
 FC="$FC"
 FCFLAGS="$FCFLAGS"
 LIBS="$LIBS"
+BLASTYPE="$BLASTYPE"
 GITREF="$GITREF"
 DEBUGFLAGS="$DEBUGFLAGS"
 INCLUDE="$INCLUDE"
@@ -130,10 +137,11 @@ sed -e "s|@FC@|$FC|g" \
     -e "s|@MODULE@|$MODULE|g" \
     Makefile.in > Makefile
 
-# --- Generate bin/nucvib wrapper with hardcoded prefix ---
+# --- Generate bin/nucvib wrapper ---
 echo "Generating wrapper..."
 sed -e "s|@PREFIX@|$PREFIX|g" \
     -e "s|@GITREF@|$GITREF|g" \
+    -e "s|@BLASTYPE@|$BLASTYPE|g" \
     bin/nucvib.in > bin/nucvib
 chmod +x bin/nucvib
 

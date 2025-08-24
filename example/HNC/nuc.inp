@@ -4,7 +4,7 @@ HNC prot density 3D
 *** FIT
 ** POTENTIAL
 * POTDATA
-/home/bschroeder/NucVib/example/HNC/pot.dat
+pot.dat
 ** SYMMETRY
 0 0 0
 ** SCALING
@@ -19,7 +19,7 @@ POLY
 * FILE
 nmode.pot
 ** MASS
-1.00782503190
+1.007825032  
 ** SOLVER
 FBR
 ** VIBSTATES

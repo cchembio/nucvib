@@ -7,6 +7,7 @@ UUID=$(uuidgen)
 # Defaults
 ROOTDIR=`pwd`
 TDIR="${SCRATCH:-${TMPDIR:-/tmp}}"
+NTASKS=1
 CONCAT_OUTPUT=""
 BACKUP=true
 ONLY_FIT=false
@@ -16,6 +17,7 @@ VERBOSE=false
 USER_TAG=""
 KEEP_SCRATCH=false
 NUCVIB_PREFIX="@PREFIX@"
+BLASTYPE="@BLASTYPE@"
 EXECDIR="$NUCVIB_PREFIX/bin"
 
 BACKUP_DIR=""
@@ -34,6 +36,7 @@ print_help() {
   echo "Options:"
   echo "  -h, --help                Show this help message and exit"
   echo "  -t, --tmpdir DIR          Use specified temporary working directory"
+  echo "  -n, --tasks               Specify number of threads to use"
   echo "  -c, --concat-output FILE  Concatenate fit.out and vib.out into this file"
   echo "  -x, --exec-dir DIR        Use specified directory for NucVib executables"
   echo "      --no-backup           Do not back up existing output files"
@@ -111,6 +114,8 @@ trap cleanup EXIT INT TERM
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) print_help ;;
+    -n|--tasks) NTASKS="$2"; shift 2 ;;
+    -n*)        NTASKS="`echo \"$1\" | sed -e 's/^-n//g'`"; shift ;;
     -t|--tmpdir) TDIR="$2"; shift 2 ;;
     -t*)        TDIR="${1:2}"; shift ;;
     --tmpdir=*) TDIR="${1#*=}"; shift ;;
@@ -168,6 +173,19 @@ for prog in nucinp.x nucfit.x nucvib.x; do
     exit 1
   fi
 done
+
+# Setup BLAS parallelisation
+export BLAS="$BLASTYPE"
+if test "x$NTASKS" != x ; then 
+  case $BLASTYPE in
+    OMP) export OMP_NUM_THREADS="$NTASKS" ;;
+    MKL) export MKL_NUM_THREADS="$NTASKS" ;;
+  esac
+else
+  export BLAS="REF"
+  export OMP_NUM_THREADS=1
+  export MKL_NUM_THREADS=1	  
+fi
 
 # Setup run directory
 USER_REAL="${USER:-$(whoami)}"

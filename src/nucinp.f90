@@ -587,7 +587,7 @@ contains
       call read_dp_val('MASS',mass)
     else
       ! use default mass for Hydrogen atom
-      write(0,'(/1x,A)') "!!! NOTE !!! No particle mass provided."
+      write(0,'(1x,A)') "!!! NOTE !!! No particle mass provided."
       write(0,'(1x,A)') "             Using default value corresponding to Hydrogen atom."
       mass=1.00782503207d0
     endif
@@ -603,7 +603,7 @@ contains
     if(istat.eq.0) then
       call read_int_val('VIBSTATES',neig)
     else
-      write(0,'(/1x,A)') "!!! NOTE !!! No number of vibrational states set."
+      write(0,'(1x,A)') "!!! NOTE !!! No number of vibrational states set."
       write(0,'(1x,A)') "             Using default of 1 (= vibrational ground state only)."
       neig=1
     endif
@@ -615,12 +615,12 @@ contains
       iconst=1
       call read_dp_data('CONSTRAINT',nD,const)
       if(neig.gt.1) then
-        write(0,'(/1x,A)') "!!! NOTE !!! CONSTRAINT calculation only possible for vibrational ground state."
-        write(0,'(/1x,A)') "             Reset VIBSTATES to 1."
+        write(0,'(1x,A)') "!!! NOTE !!! CONSTRAINT calculation only possible for vibrational ground state."
+        write(0,'(1x,A)') "             Reset VIBSTATES to 1."
         neig=1
       endif
     else if(istat.eq.0) then
-      write(0,'(/1x,A)') "!!! NOTE !!! CONSTRAINT calculation only possible with FBR solver."
+      write(0,'(1x,A)') "!!! ERROR !!! CONSTRAINT calculation only possible with FBR solver."
       call exit(1)
     endif
     !
@@ -645,7 +645,7 @@ contains
       if(istat.eq.0) then
         call read_vib_section_basis(iloc_section)
       else if(isolver.eq.1) then ! set defaults
-        write(0,'(/1x,A)') "!!! NOTE !!! No basis set information provided."
+        write(0,'(1x,A)') "!!! NOTE !!! No basis set information provided."
         write(0,'(1x,A)') "             Using automatic basis construction with default settings."
         ! set defaults -> Autobasis targeting 1. overtone with 0.1 cm-1
         nfu=0
@@ -658,7 +658,7 @@ contains
       if(istat.eq.0) then
         call read_vib_section_grid(iloc_section)
       else if(isolver.eq.2) then ! set defaults
-        write(0,'(/1x,A)') "!!! NOTE !!! No DVR grid information provided."
+        write(0,'(1x,A)') "!!! NOTE !!! No DVR grid information provided."
         write(0,'(1x,A)') "             Using automatic grid construction with default settings."
         ! set defaults -> Autogrid targeting 1. overtone with 0.1 cm-1
         autogrd_target=3 
@@ -941,17 +941,18 @@ contains
       call find_line('TARGET',iloc_var,istat)
       if(istat.eq.0) call read_int_val('TARGET',autobas_target)
       call reset_head(iunit,iloc_opt)
+      iloc_var=iloc_opt
       call find_line('CONV',iloc_var,jstat)
       if(jstat.eq.0) call read_int_val('CONV',autobas_conv)
       ! fallback to default for unset parameters
       if(autobas_conv.eq.0.and.jstat.ne.0) then
         autobas_conv=1
-        write(0,'(/1x,A)') "!!! NOTE !!! No CONV for AUTOBAS set."
+        write(0,'(1x,A)') "!!! NOTE !!! No CONV for AUTOBAS set."
         write(0,'(1x,A)') "             Using default of 1."
       endif
       if(autobas_target.le.0) then
         autobas_target=3
-        write(0,'(/1x,A)') "!!! NOTE !!! No TARGET for AUTOBAS set."
+        write(0,'(1x,A)') "!!! NOTE !!! No TARGET for AUTOBAS set."
         write(0,'(1x,A)') "             Using default of 3 for 1. overtone."
       endif
       nfu=0
@@ -1018,12 +1019,12 @@ contains
       ! fallback to default for unset parameters
       if(autogrd_conv.eq.0.and.jstat.ne.0) then
         autogrd_conv=1
-        write(0,'(/1x,A)') "!!! NOTE !!! No CONV for AUTOGRID set."
+        write(0,'(1x,A)') "!!! NOTE !!! No CONV for AUTOGRID set."
         write(0,'(1x,A)') "             Using default of 1."
       endif
       if(autogrd_target.le.0) then
         autogrd_target=3
-        write(0,'(/1x,A)') "!!! NOTE !!! No TARGET for AUTOGRID set."
+        write(0,'(1x,A)') "!!! NOTE !!! No TARGET for AUTOGRID set."
         write(0,'(1x,A)') "             Using default of 3 for 1. overtone."
       endif
       grid=0.0d0
@@ -1065,7 +1066,7 @@ contains
         if(states(iD).gt.neig) states(iD)=0
       enddo
     else ! Default is just ground state
-      write(0,'(/1x,A)') "!!! NOTE !!! No STATES for density requested."
+      write(0,'(1x,A)') "!!! NOTE !!! No STATES for density requested."
       write(0,'(1x,A)') "             Using default of vibrational ground state."
       ndens=1
       allocate(states(ndens))
@@ -1116,7 +1117,7 @@ contains
         grid_dens(1,iD)=swp
       enddo
     else ! use a default grid (which might be inadequate or overkill)
-      write(0,'(/1x,A)') "!!! NOTE !!! No density grid extension provided."
+      write(0,'(1x,A)') "!!! NOTE !!! No density grid extension provided."
       write(0,'(1x,A)') "             Using default grid extension."
       do iD=1,nD
         do ic=1,2
@@ -1136,7 +1137,7 @@ contains
         call exit(1)
       endif
     else
-      write(0,'(/1x,A)') "!!! NOTE !!! No step count for density grid provided."
+      write(0,'(1x,A)') "!!! NOTE !!! No step count for density grid provided."
       write(0,'(1x,A)') "             Using default number of steps per coordinate."
       ng_dens=11
     endif

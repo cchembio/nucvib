@@ -4,11 +4,11 @@
 *** FIT
 ** POTENTIAL 
 * POTDATA
- pot.dat
+pot.dat
 ** SYMMETRY 
- 0 0 0
+0 0 0
 ** SCALING
- 1. 1. 1.
+1. 1. 1.
 ** PRINT
 1
 

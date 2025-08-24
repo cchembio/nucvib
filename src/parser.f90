@@ -2,6 +2,7 @@ subroutine get_progpars()
 
   use mod_conversion
   use mod_vibctrl
+  use mod_parallel
   use mod_pot_dat,     only: nc,Eref
   use mod_eig_dat,     only: neig
   use mod_constrained, only: R0
@@ -12,7 +13,8 @@ subroutine get_progpars()
   integer :: i
 
   double precision :: dat(8) 
-
+ 
+  call get_env_parallel()
   read(5,'(A100)') ctitel
   read(5,'(8F10.8)') dat(1:8)
   nD=nint(abs(dat(1)))
@@ -82,6 +84,7 @@ subroutine print_progpars()
 
   use mod_version
   use mod_vibctrl
+  use mod_parallel
   use mod_pot_dat, only: nc
   use mod_eig_dat, only: neig
   use mod_den_dat, only: ndens
@@ -94,6 +97,11 @@ subroutine print_progpars()
   WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
          "NucVIB ",trim(cver)," (",idat,")", &
   "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>","SHA1:  ",csha
+  if(ncpu.eq.1) then
+    write(6,'(1x,"Running serial execution")') 
+  else
+    write(6,'(1x,"Running parallel execution with ",A3," and ",I3," threads")') cblas,ncpu
+  endif
   write(6,'(/1x,"   JOB NAME:  ",A)') trim(adjustl(ctitel))
   WRITE(6,'(/1x,"========")')
   WRITE(6,'(1x,"SETTINGS")')

@@ -52,6 +52,7 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
   use mod_conversion, only:facte
   use mod_vibctrl, only: ipot,ipatch
   use mod_fbr_dat, only: maxnfu,maxmpu
+  use mod_ham_dat, only: hmat
   use mod_trust_region, only: nfit
   use mod_pes_patch
 
@@ -79,7 +80,8 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
   double precision :: xyz(nD)
   double precision :: bra(nn)
   double precision :: ket(nn)
-  
+  double precision :: wgt
+
   double precision, allocatable, dimension(:) :: V_line
 
   call convert_ylam2plam(nD,ylam,om,plam)
@@ -127,11 +129,12 @@ subroutine fbr_gauss_Hmat_nD(nD,om,ylam,qco,mpu,HOn,XQn,XJn, &
         call exit(1) 
       endif
     endif
-    call gauss_int_setup_braket(nD,nn,ig,bas,HOn,XJn,bra,ket)
+    call gauss_int_setup_braket(nD,nn,ig,bas,HOn,XJn,bra,ket,wgt)
     call gauss_int_add(nD,nn,ig,bas,bra,ket,plam,HOn,V,iprt)
     call gauss_int_iterate(nD,ig,mpu,iend)
     if(iend.eq.nD) exit
   enddo
+  call symmetrize_operator(nn,hmat)
   return
 
 end subroutine
@@ -206,7 +209,7 @@ subroutine convert_q2xyz(nD,qco,q,co)
 
 end subroutine
 
-subroutine gauss_int_setup_braket(nD,NN,ig,iv,HOn,XJn,bra,ket)
+subroutine gauss_int_setup_braket(nD,NN,ig,iv,HOn,XJn,bra,ket,wgt)
 
   use mod_fbr_dat, only: maxnfu,maxmpu
 
@@ -220,12 +223,11 @@ subroutine gauss_int_setup_braket(nD,NN,ig,iv,HOn,XJn,bra,ket)
   double precision, intent(in)  :: XJn(maxmpu,nD)
   double precision, intent(out) :: bra(NN)
   double precision, intent(out) :: ket(NN)
+  double precision, intent(out) :: wgt
 
   integer :: iD
   integer :: iB
   integer :: iop
-
-  double precision :: wgt
 
   wgt = 1.d0
   do iD=1,nD
@@ -237,7 +239,7 @@ subroutine gauss_int_setup_braket(nD,NN,ig,iv,HOn,XJn,bra,ket)
     do iD=1,nD
       ket(iB) = ket(iB) * HOn(iv(iD,iB),ig(iD),iop,iD)
     enddo
-    bra(iB) = ket(iB) * wgt 
+    bra(iB) = ket(iB) * wgt
   enddo
   return
 
@@ -273,12 +275,6 @@ subroutine gauss_int_add(nD,nn,ig,bas,bra,ket,plam,HOn,V,iprt)
     H = Psq + Vx
     do jb=1,ib
       hmat(jb,ib)=hmat(jb,ib)+bra(jb)*H
-      hmat(ib,jb)=hmat(jb,ib)
-!     if(iprt.lt.2) cycle
-!     tmat(jb,ib)=tmat(jb,ib)+bra(jb)*Psq
-!     tmat(ib,jb)=tmat(jb,ib)
-!     vmat(jb,ib)=vmat(jb,ib)+bra(jb)*Vx 
-!     vmat(ib,jb)=vmat(jb,ib)
     enddo
   enddo
   return

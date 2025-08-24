@@ -2,10 +2,12 @@ program NucVib
 
   use mod_tools, only: timer
   use mod_memory
+  use mod_parallel
  
   implicit none
 
   call timer('Harmonic',-1)
+  call get_env_parallel()
   call reset_mem()
   ! first we read all the relevant "basic" program parameters
   ! which define: - how many dimensions are we treating?

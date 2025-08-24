@@ -11,14 +11,33 @@ subroutine setup_fbr_expectation(nD,ylam,qco,iprt,iopt)
   integer, intent(in) :: iprt
   integer, intent(in) :: iopt
 
+  integer :: iD
+  integer :: mmpu(nD) ! store locally the intpoints for the Hamiltonian
+
   write(6,'(/1x,"==================")')
   write(6,'( 1x,"BUILDING OPERATORS")') 
   write(6,'( 1x,"==================")')
   call alloc_operators(nD,nbas,iprt,iopt)
+  ! We can reduce the number of integration points for the operators since the 
+  ! max polynomial will be significantly lower than for a typical potential
+  ! and still retain accurate integrals!
+  mmpu=mpu
+  call reset_gauss()
+  do iD=1,nD
+    mpu(iD)=nint(0.5*(2*nfu(iD)+3))
+    if(mod(mpu(iD),2).eq.0) mpu(iD)=mpu(iD)+1
+  enddo
+  write(6,'(/1x,"INTEGRATION PTS:",3I3)') mpu
+  call make_gauss(nD,nfu,mpu,0)
+  !
   call timer('Operators',-1)
   call build_operators_nD(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
   call timer('Operators',+1)
   if(iprt.eq.99.and.iopt.eq.0) call print_operators(nD,nbas)
+  ! Reset the Gauss-Hermite stuff
+  mpu=mmpu ! reset 
+  call reset_gauss()
+  call make_gauss(nD,nfu,mpu,0)
   return
 
 end subroutine
@@ -89,8 +108,9 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
   double precision :: qy(nD)
   double precision :: q(nD)
   double precision :: one(nD)
-  double precision :: abc(nbas),abd(nbas)
+  double precision :: bra(nbas),ket(nbas)
   double precision :: xyz(nD)
+  double precision :: wgt
 
   one=1.d0
   !
@@ -99,29 +119,50 @@ subroutine build_operators_nd(nD,ylam,qco,mpu,HOn,XQn,XJn,nbas,bas,iopt)
     call gauss_int_gridp(nD,ig,XQn,one,q)
     call gauss_int_gridp(nD,ig,XQn,ylam,qy)
     call convert_q2xyz(nD,qco,qy,xyz)
-    call gauss_int_setup_braket(nD,nbas,ig,bas,HOn,XJn,abc,abd)
+    call gauss_int_setup_braket(nD,nbas,ig,bas,HOn,XJn,bra,ket,wgt)
     kD=0
     do iD=1,nD
       ! q-Operator
-      call gauss_int_add_op(nbas,q(iD),abc,abd,qop(1,1,iD))
+      call gauss_int_add_op(nbas,q(iD),bra,ket,qop(1,1,iD))
+!     call dsyr('L',nbas,wgt*q(iD),ket,1,qop(1,1,iD),nbas)
       if(iopt.gt.0) cycle
       ! q^2-Operator
-      call gauss_int_add_op(nbas,q(iD)*q(iD),abc,abd,q2op(1,1,iD))
+      call gauss_int_add_op(nbas,q(iD)*q(iD),bra,ket,q2op(1,1,iD))
+!     call dsyr('L',nbas,wgt*q(iD)**2,ket,1,q2op(1,1,iD),nbas)
       ! x-Operator
-      call gauss_int_add_op(nbas,xyz(iD),abc,abd,xop(1,1,iD))
+      call gauss_int_add_op(nbas,xyz(iD),bra,ket,xop(1,1,iD))
+!     call dsyr('L',nbas,wgt*xyz(iD),ket,1,xop(1,1,iD),nbas)
       ! x^2-Operator
-      call gauss_int_add_op(nbas,xyz(iD)*xyz(iD),abc,abd,x2op(1,1,iD))
+      call gauss_int_add_op(nbas,xyz(iD)*xyz(iD),bra,ket,x2op(1,1,iD))
+!     call dsyr('L',nbas,wgt*xyz(iD)**2,ket,1,x2op(1,1,iD),nbas)
       if(nD.lt.3) cycle
       do jD=iD+1,nD
         kD=kD+1
         ! qiqj-Operator
-        call gauss_int_add_op(nbas,q(iD)*q(jD),abc,abd,qqop(1,1,kD))
+        call gauss_int_add_op(nbas,q(iD)*q(jD),bra,ket,qqop(1,1,kD))
+!       call dsyr('L',nbas,wgt*q(iD)*q(jD),ket,1,qqop(1,1,iD),nbas)
         ! xy-Operator
-        call gauss_int_add_op(nbas,xyz(iD)*xyz(jD),abc,abd,xyop(1,1,kD))
+        call gauss_int_add_op(nbas,xyz(iD)*xyz(jD),bra,ket,xyop(1,1,kD))
+!       call dsyr('L',nbas,wgt*xyz(iD)*xyz(jD),ket,1,xyop(1,1,iD),nbas)
       enddo
     enddo
     call gauss_int_iterate(nD,ig,mpu,iend)
     if(iend.eq.nD) exit
+  enddo
+  ! Symmetrize
+  kD=0
+  do iD=1,nD
+    call symmetrize_operator(nbas,qop(1,1,iD))
+    if(iopt.gt.0) cycle
+    call symmetrize_operator(nbas,q2op(1,1,iD))
+    call symmetrize_operator(nbas,xop(1,1,iD))
+    call symmetrize_operator(nbas,x2op(1,1,iD))
+    if(nD.lt.3) cycle
+    do jD=iD+1,nD
+      kD=kD+1
+      call symmetrize_operator(nbas,qqop(1,1,kD))
+      call symmetrize_operator(nbas,xyop(1,1,kD))
+    enddo
   enddo
   return
 
@@ -132,10 +173,10 @@ subroutine gauss_int_add_op(nb,op_val,bra,ket,fbr_op)
   implicit none
 
   integer, intent(in) :: nb
-  double precision, intent(in)  :: op_val
-  double precision, intent(in)  :: bra(nb)
-  double precision, intent(in)  :: ket(nb)
-  double precision, intent(out) :: fbr_op(nb,nb) 
+  double precision, intent(in)    :: op_val
+  double precision, intent(in)    :: bra(nb)
+  double precision, intent(in)    :: ket(nb)
+  double precision, intent(inout) :: fbr_op(nb,nb) 
 
   integer :: ib,jb
 
@@ -145,10 +186,26 @@ subroutine gauss_int_add_op(nb,op_val,bra,ket,fbr_op)
     y=bra(ib)*op_val
     do jb=1,ib
       fbr_op(jb,ib)=fbr_op(jb,ib)+y*ket(jb)
-      fbr_op(ib,jb)=fbr_op(jb,ib)
     enddo
   enddo
   return
+
+end subroutine
+
+subroutine symmetrize_operator(nb,op)
+
+  implicit none
+
+  integer,          intent(in)    :: nb
+  double precision, intent(inout) :: op(nb,nb) 
+
+  integer :: ib,jb
+
+  do ib=2,nb
+    do jb=1,ib-1
+      op(ib,jb)=op(jb,ib)
+    enddo
+  enddo
 
 end subroutine
 
