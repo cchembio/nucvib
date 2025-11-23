@@ -5,15 +5,23 @@ subroutine read_fbr_basis_parameters(nD,mpot)
 
   implicit none
 
+  character(len=2) :: cnum
+  character(len=9) :: ioform
+
   integer,                intent(in)  :: nD
   integer, dimension(nD), intent(in)  :: mpot
 
-  integer :: iD
-  double precision :: dat(8)
+  integer :: mD,iD
+  double precision, allocatable :: dat(:)
 
   allocate(nfu(nD))
   allocate(mpu(nD))
-  read(5,'(8F10.8)') dat
+  allocate(nmscale(nD))
+  mD = 2*nD+2
+  allocate(dat(mD))
+  write(cnum,'(I2)') mD
+  write(ioform,'("(",A,"F10.8",")")') trim(adjustl(cnum))
+  read(5,ioform) dat
   lisotrop=.false.
   nfu(1:nD)=dat(1:nD)
   if(nD.gt.1.and.abs(dat(1)).lt.1.d0.and.abs(dat(1)).gt.1.d-9) then
@@ -28,6 +36,7 @@ subroutine read_fbr_basis_parameters(nD,mpot)
   enddo
   its=nint(dat(2*nD+1))
   conv=nint(dat(2*nD+2))
+  read(5,*) nmscale
   return
 
 end subroutine
@@ -107,8 +116,17 @@ subroutine print_fbr_basis(nD,iprt,efakt)
 
   integer :: ibas,iD
 
-  double precision :: eharm
+  double precision :: eharm,om_old
 
+  if(any(abs(nmscale-1.d0).gt.1.d-10)) then
+    write(6,'(/1x,"HARMONIC SCALING FACTORS"/)')
+    do iD = 1, nD
+      om_old = om(iD)
+      om(iD) = om(iD)*nmscale(iD)
+      ylam(iD) = 1.d0/sqrt(abs(om(id)))
+      write(6,'(1x,I2,3F10.3)') iD,nmscale(iD),om_old*efakt,om(iD)*efakt
+    enddo
+  endif
   write(6,'(/1x,"BASIS PER COORD:",3I3)') abs(nfu)
   if(nfu(1).lt.0) then
     nfu(1)=abs(nfu(1))

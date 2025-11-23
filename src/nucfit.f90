@@ -55,9 +55,14 @@ program NucFit
   double precision, allocatable, dimension(:)   :: coeff
   double precision, allocatable, dimension(:)   :: ef
 
-  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
+  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A)') &
          "NucFIT ",trim(cver)," (",idat,")", &
   "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>","SHA1:  ",csha
+  write(6,'(2x,"MODE:  ",A)') trim(cmode)
+  write(6,'(2x,"BUILT: ",A,1x,A)') trim(cdate), trim(ctime) 
+  write(6,'(2x,"FLAGS: ",A)') trim(cfflags)
+  write(6,'(1x,49("="))')
+  call init_conversion()
   read(5,'(A100)') ctitle
   write(6,'(/1x,"JOB NAME:     ",A/)') trim(adjustl(ctitle))
   read(5,'(8F10.8)') dat

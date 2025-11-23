@@ -1,14 +1,23 @@
 FC = @FC@
-FFLAG = @FCFLAGS@
+MODE ?= release
+ifeq ($(MODE),debug)
+	FFLAGS    := @DEBUG@
+	BUILDMODE := DEBUG
+else
+	FFLAGS    := @FCFLAGS@ 
+	BUILDMODE := RELEASE
+endif
+COMP_FLAGS = $(FFLAGS)
 LIBS = @LIBS@
 PREFIX = @PREFIX@
-DEBUG = @DEBUG@
 AR = ar r
 RM = rm
 INST = $(PREFIX)/bin/
 SRCDIR = $(PREFIX)/src/
 PROGS = nucinp.x nucvib.x nucfit.x
 GITREF = @GITREF@
+BUILD_DATE = $(shell date +"%d-%m-%Y")
+BUILD_TIME = $(shell date +"%H:%M:%S")
 
 SUBF =  $(SRCDIR)version.f90 \
         $(SRCDIR)conversion.f90 \
@@ -67,11 +76,13 @@ OBJ3 = $(SUBV:.f90=.o)
 
 .PHONY: all clean install uninstall debug versionfile
 
-all: versionfile $(PROGS)
+all:  $(PROGS)
 
 clean:
 	@for f in $(PROGS); do rm -f $(INST)$${f}; done
-	rm -f ${SRCDIR}*.o ${SRCDIR}*.mod
+	rm -f ${SRCDIR}*.o 
+	rm -f ${SRCDIR}*.mod
+	rm -f ${SRCDIR}version.f90
 
 install: all
 	mkdir -p $(PREFIX)/bin
@@ -91,20 +102,33 @@ uninstall:
 
 debug:
 	$(MAKE) clean
-	$(MAKE) FFLAG="$(DEBUG)"
+	$(MAKE) MODE=debug
 
 versionfile:
-	@sed -e "s/XXXXXX/$(GITREF)/" $(SRCDIR)version.h > $(SRCDIR)version.f90
+	@echo "Generating version.f90"
+	@sed \
+	   -e "s|XXXXXX|$(GITREF)|" \
+	   -e "s|YYYYYY|$(BUILD_DATE)|" \
+	   -e "s|ZZZZZZ|$(BUILD_TIME)|" \
+	   -e "s|MMMMMM|$(MODE)|" \
+	   -e "s|FFFLLG|$(COMP_FLAGS)|" \
+	   $(SRCDIR)version.h > $(SRCDIR)version.f90
 
 nucinp.x: ${OBJ1} ${SRCDIR}nucinp.o
 	$(FC) $(FFLAG) -o ${INST}nucinp.x ${SRCDIR}nucinp.o ${OBJ1}
 
-nucfit.x: ${OBJ2} ${SRCDIR}nucfit.o
-	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o ${OBJ2} ${LIBS}
+nucfit.x: $(SRCDIR)version.o ${OBJ2} ${SRCDIR}nucfit.o
+	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o $(SRCDIR)version.o ${OBJ2} ${LIBS}
 
-nucvib.x: ${OBJ3} ${SRCDIR}nucvib.o
-	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o ${OBJ3} ${LIBS}
+nucvib.x: $(SRCDIR)version.o ${OBJ3} ${SRCDIR}nucvib.o
+	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o $(SRCDIR)version.o ${OBJ3} ${LIBS}
+
+$(SRCDIR)version.o: $(SRCDIR)version.f90
+	$(FC) $(FFLAG) -c -J ${SRCDIR} -o $@ $<
+
+$(SRCDIR)version.f90: $(SRCDIR)/version.h .git/HEAD
+	$(MAKE) versionfile
 
 %.o : %.f*
-	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAG) -c -J ${SRCDIR} -o $@ $<
 

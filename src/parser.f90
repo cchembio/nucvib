@@ -94,9 +94,13 @@ subroutine print_progpars()
 
   integer :: iD
 
-  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A,/1x,49("="))') &
+  WRITE(6,'(/1x,49("="),/2x,14x,A,A,A,i4,A,/2x,A,/1x,49("="),/2x,A,A)') &
          "NucVIB ",trim(cver)," (",idat,")", &
   "C) Dr. Benjamin Schroeder <bschroe4 AT gwdg.de>","SHA1:  ",csha
+  write(6,'(2x,"MODE:  ",A)') trim(cmode)
+  write(6,'(2x,"BUILT: ",A,1x,A)') trim(cdate), trim(ctime) 
+  write(6,'(2x,"FLAGS: ",A)') trim(cfflags)
+  write(6,'(1x,49("="))')
   if(ncpu.eq.1) then
     write(6,'(1x,"Running serial execution")') 
   else

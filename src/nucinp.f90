@@ -49,6 +49,7 @@ program NucInp
   integer,          allocatable :: ipot(:,:)
   double precision, allocatable :: xfit(:,:)
   integer,          allocatable :: nfu(:),mpu(:)
+  double precision, allocatable :: nmscale(:)
   integer,          allocatable :: ng(:)
   double precision, allocatable :: grid(:,:)
   integer :: autobas_target,autobas_conv
@@ -76,12 +77,17 @@ program NucInp
   call reset_head(iunit,iloc_block)
   call find_line('*** FIT',iloc_block,istat)
   if(istat.eq.0) inofit=0
+  if(inofit.eq.1.and.cstep=="1") cstep="0"
   select case(cstep)
     case("1")
       call read_block_fit()
       call build_fit_input()
     case("2") ! generate NucVib input
-      iloc_block=-iloc_block
+      if(inofit.eq.0) then
+        iloc_block=-iloc_block
+      else
+        iloc_block=-1
+      endif
       call reset_head(iunit,iloc_block)
       call find_line('*** VIB',iloc_block,istat)
       call chk_required_block(istat,'*** VIB')
@@ -577,7 +583,8 @@ contains
       write(0,*) "              Programming error, pleas contact maintainer."
       call exit(1)
     endif
-    allocate(nfu(nD),mpu(nD))
+    allocate(nfu(nD),mpu(nD),nmscale(nD))
+    nmscale=1.d0
     allocate(grid(2,nD),ng(nD))
     !
     call reset_head(iunit,iloc_block)
@@ -641,6 +648,7 @@ contains
     !
     call reset_head(iunit,iloc_block)
     if(isolver.eq.1) then 
+      iloc_section=iloc_block 
       call find_line('** BASIS',iloc_section,istat)
       if(istat.eq.0) then
         call read_vib_section_basis(iloc_section)
@@ -654,6 +662,7 @@ contains
         autobas_conv=1
       endif 
     else if(isolver.eq.2) then 
+      iloc_section=iloc_block 
       call find_line('** GRID',iloc_section,istat)
       if(istat.eq.0) then
         call read_vib_section_grid(iloc_section)
@@ -667,6 +676,7 @@ contains
     endif
     !
     call reset_head(iunit,iloc_block)
+    iloc_section=iloc_block 
     call find_line('** DENSITY',iloc_section,istat)
     if(istat.eq.0) then
       call read_vib_section_dens(iloc_section)
@@ -958,6 +968,12 @@ contains
       nfu=0
       mpu=0
     endif
+    !
+    call reset_head(iunit,ihead_loc)
+    iloc_opt=ihead_loc
+    call find_line('* NMSCALE',iloc_opt,istat)
+    if(istat.eq.0) call read_dp_data('NMSCALE',nD,nmscale) 
+    !
 
   end subroutine
 
@@ -1201,16 +1217,18 @@ contains
     select case(isolver)
       case(1) !FBR
         ! Potential
-        do ic=1,nc
-          write(ounit,'(F20.15)',advance='NO') coeff(ic)
-          do id=1,nd
-            write(ounit,'(i3)',advance='NO') ipot(iD,ic)
+        if(ipot_type.ne.4) then
+          do ic=1,nc
+            write(ounit,'(F20.15)',advance='NO') coeff(ic)
+            do id=1,nd
+              write(ounit,'(i3)',advance='NO') ipot(iD,ic)
+            enddo
+            write(ounit,*)
           enddo
-          write(ounit,*)
-        enddo
-        do id = 1, nd
-          write(ounit,'(2F15.8)') xfit(:,iD)
-        enddo
+          do id = 1, nd
+            write(ounit,'(2F15.8)') xfit(:,iD)
+          enddo
+        endif
         ! Basis definition
         do iD=1,nD
           write(ounit,'(F10.0)',advance='NO') dble(nfu(iD))
@@ -1220,8 +1238,23 @@ contains
         enddo
         write(ounit,'(F10.0)',advance='NO') dble(autobas_target)
         write(ounit,'(F10.0)') dble(autobas_conv)
+        do iD=1,nD
+          write(ounit,'(F10.4)',advance='NO') dble(nmscale(iD))
+        enddo
+        write(ounit,*)
       case(2) ! DVR
-        write(ounit,'(A)') trim(adjustl(cpot))
+        select case(ipot_type)
+          case(1)
+            do ic=1,nc
+              write(ounit,'(F20.15)',advance='NO') coeff(ic)
+              do id=1,nd
+                write(ounit,'(i3)',advance='NO') ipot(iD,ic)
+              enddo
+              write(ounit,*)
+            enddo
+          case(2)
+            write(ounit,'(A)') trim(adjustl(cpot))
+        end select
         if(autogrd_target.ne.0) then
           write(ounit,'(2F10.0)') dble(-autobas_target),dble(autogrd_conv)
         else

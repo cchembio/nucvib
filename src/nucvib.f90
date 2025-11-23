@@ -1,12 +1,14 @@
 program NucVib
-
+ 
   use mod_tools, only: timer
   use mod_memory
   use mod_parallel
+  use mod_conversion, only: init_conversion
  
   implicit none
 
   call timer('Harmonic',-1)
+  call init_conversion()
   call get_env_parallel()
   call reset_mem()
   ! first we read all the relevant "basic" program parameters

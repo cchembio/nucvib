@@ -2,8 +2,9 @@ module mod_fbr_dat
 
   implicit none
 
-  integer, allocatable, dimension(:)   :: nfu
-  integer, allocatable, dimension(:)   :: mpu
+  integer,          allocatable, dimension(:) :: nfu
+  integer,          allocatable, dimension(:) :: mpu
+  double precision, allocatable, dimension(:) :: nmscale
 
   integer :: nbas  
   integer, allocatable, dimension(:,:) :: bas

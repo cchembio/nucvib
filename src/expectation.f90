@@ -444,7 +444,7 @@ subroutine eval_expect_dvr(nD,ngi,ng,wfu)
 
   xexp=0.d0
   x2exp=0.d0
-  xyexp=0.d0
+  if(nD.eq.3) xyexp=0.d0
   ig=1
   done=.false.
   do while(.not.done)
