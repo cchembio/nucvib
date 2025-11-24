@@ -19,8 +19,7 @@ GITREF = @GITREF@
 BUILD_DATE = $(shell date +"%d-%m-%Y")
 BUILD_TIME = $(shell date +"%H:%M:%S")
 
-SUBF =  $(SRCDIR)version.f90 \
-        $(SRCDIR)conversion.f90 \
+SUBF =  $(SRCDIR)conversion.f90 \
         $(SRCDIR)tools.f90 \
         $(SRCDIR)nvibterminate.f90 \
         $(SRCDIR)symmetry.f90 \
@@ -32,8 +31,7 @@ SUBF =  $(SRCDIR)version.f90 \
         $(SRCDIR)minimize.f90 \
         $(SRCDIR)shifte.f90
 
-SUBV =  $(SRCDIR)version.f90 \
-        $(SRCDIR)conversion.f90 \
+SUBV =  $(SRCDIR)conversion.f90 \
         $(SRCDIR)tools.f90 \
         $(SRCDIR)parallel.f90 \
         $(SRCDIR)lapack_wrapper.f90 \
@@ -124,11 +122,11 @@ nucvib.x: $(SRCDIR)version.o ${OBJ3} ${SRCDIR}nucvib.o
 	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o $(SRCDIR)version.o ${OBJ3} ${LIBS}
 
 $(SRCDIR)version.o: $(SRCDIR)version.f90
-	$(FC) $(FFLAG) -c -J ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
 
 $(SRCDIR)version.f90: $(SRCDIR)/version.h .git/HEAD
 	$(MAKE) versionfile
 
 %.o : %.f*
-	$(FC) $(FFLAG) -c -J ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
 
