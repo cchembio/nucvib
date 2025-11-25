@@ -218,29 +218,29 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w,icut,ecut)
   co1D=0
   write(11,'(3F10.4,2F15.10,2F10.4)') 0.d0, 0.d0, 0.d0, en(ip0),0.d0, 0.d0
   write(6,'(1x,"           ",9x,"     ",3x,"          ","  ACTUAL","  FORMAL")')
-  do i=1,nko
+  do iko=1,nko
     jp=0
     do ip=1,np
       su=0.d0
-      do j=1,nko
-        if(j.eq.i) cycle
-        su=su+abs(coord(j,ip))
+      do jko=1,nko
+        if(jko.eq.iko) cycle
+        su=su+abs(coord(jko,ip))
       enddo
       if(su.gt.1.d-6) cycle
-      do j=1,nko
-        ind(j)=nint(coord(j,ip)/step(j))-min1D(j)+1
+      do jko=1,nko
+        ind(jko)=nint(coord(jko,ip)/step(jko))-min1D(jko)+1
       enddo
       jp=jp+1
-      if(any(ind.le.0)) then
+      if(any(ind.le.0).or.ind(iko).gt.n1D(iko)) then
         w(ip)=0.d0
         cycle
       endif
       Vi=en(ip)-V0
-      V1D(ind(i),i)=Vi
-      co1D(ind(i),i)=ip
-      if(en(ip).gt.1.d-9) write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(j)*coord(j,ip),j=1,nko),en(ip),Vi,Vi*219474.63d0,w(ip)
+      V1D(ind(iko),iko)=Vi
+      co1D(ind(iko),iko)=ip
+      if(en(ip).gt.1.d-9) write(11,'(3F10.4,2F15.10,2F10.2)') (scalko(jko)*coord(jko,ip),jko=1,nko),en(ip),Vi,Vi*219474.63d0,w(ip)
     enddo
-    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') i,i,n1D(i)-1,jp-1
+    write(6,'(1x,"******* I: ",I3,6x,"   I:",I3"   N1D(I):",2I8)') iko,iko,n1D(iko)-1,jp-1
   enddo
   close(11)
   ! Check for degeneracy
@@ -286,7 +286,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w,icut,ecut)
           ind(k)=nint(coord(k,ip)/step(k))-min1D(k)+1
         enddo
         jp=jp+1
-        if(any(ind.le.0)) then
+        if(any(ind.le.0).or.ind(i).gt.n1D(i).or.ind(j).gt.n1D(j)) then
           w(ip)=0.d0
           cycle
         endif
@@ -331,7 +331,7 @@ subroutine nmode_transform(nko,np,scalko,coord,en,w,icut,ecut)
             ind(l)=nint(coord(l,ip)/step(l))-min1D(l)+1
           enddo
           jp=jp+1
-          if(any(ind.le.0)) then
+          if(any(ind.le.0).or.ind(i).gt.n1D(i).or.ind(j).gt.n1D(j).or.ind(k).gt.n1D(k)) then
             w(ip)=0.d0
             cycle
           endif

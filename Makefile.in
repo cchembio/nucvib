@@ -113,20 +113,20 @@ versionfile:
 	   $(SRCDIR)version.h > $(SRCDIR)version.f90
 
 nucinp.x: ${OBJ1} ${SRCDIR}nucinp.o
-	$(FC) $(FFLAG) -o ${INST}nucinp.x ${SRCDIR}nucinp.o ${OBJ1}
+	$(FC) $(FFLAGS) -o ${INST}nucinp.x ${SRCDIR}nucinp.o ${OBJ1}
 
 nucfit.x: $(SRCDIR)version.o ${OBJ2} ${SRCDIR}nucfit.o
-	$(FC) $(FFLAG) -o ${INST}nucfit.x ${SRCDIR}nucfit.o $(SRCDIR)version.o ${OBJ2} ${LIBS}
+	$(FC) $(FFLAGS) -o ${INST}nucfit.x ${SRCDIR}nucfit.o $(SRCDIR)version.o ${OBJ2} ${LIBS}
 
 nucvib.x: $(SRCDIR)version.o ${OBJ3} ${SRCDIR}nucvib.o
-	$(FC) $(FFLAG) -o ${INST}nucvib.x ${SRCDIR}nucvib.o $(SRCDIR)version.o ${OBJ3} ${LIBS}
+	$(FC) $(FFLAGS) -o ${INST}nucvib.x ${SRCDIR}nucvib.o $(SRCDIR)version.o ${OBJ3} ${LIBS}
 
 $(SRCDIR)version.o: $(SRCDIR)version.f90
-	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAGS) -c @MODULE@ ${SRCDIR} -o $@ $<
 
 $(SRCDIR)version.f90: $(SRCDIR)/version.h .git/HEAD
 	$(MAKE) versionfile
 
 %.o : %.f*
-	$(FC) $(FFLAG) -c @MODULE@ ${SRCDIR} -o $@ $<
+	$(FC) $(FFLAGS) -c @MODULE@ ${SRCDIR} -o $@ $<
 
